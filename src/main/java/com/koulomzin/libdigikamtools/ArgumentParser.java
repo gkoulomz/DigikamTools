@@ -121,9 +121,7 @@ public class ArgumentParser
      * Contract: on entry to this method, iterator cursor is pointing at "select".
      *           on exit from this method, iterator is positioned on the first element after
      *           the select expression.
-     *
-     *
-     * @param iterator iterator pointing at "select"
+     * @param iterator
      */
     private void parseSelect(Iterator<String> iterator) {
         Integer min = null;
@@ -245,11 +243,11 @@ public class ArgumentParser
         return groupLeaderSelector;
     }
 
-     AttributeSelector getTagSelector() {
+    public AttributeSelector getTagSelector() {
         return tagSelector;
     }
 
-     AttributeSelector getLabelSelector() {
+    public AttributeSelector getLabelSelector() {
         return labelSelector;
     }
 }

@@ -10,4 +10,6 @@ class AttributeSelector {
     public Attribute getAttribute() {
         return attribute;
     }
+
+    public String toString() {return  attribute.name();}
 }
