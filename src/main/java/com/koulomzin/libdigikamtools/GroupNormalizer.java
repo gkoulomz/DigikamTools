@@ -19,7 +19,7 @@ import java.util.Set;
  * as per the provided specification. It allows for changing the group leader based on
  * various criteria such as date, file size, file extension precedence, or rotation.
  */
-public class GroupNormalizer {
+class GroupNormalizer {
     private Connection connection;
 
     /**
@@ -114,7 +114,7 @@ public class GroupNormalizer {
      * @param imageId The ID of the image.
      * @return An ImageInfo object, or null if not found.
      */
-    public ImageInfo getImageInfo(int imageId) throws SQLException {
+    ImageInfo getImageInfo(int imageId) throws SQLException {
         String query = "SELECT name, fileSize FROM Images WHERE id = ?";
         try (PreparedStatement pstmt = connection.prepareStatement(query)) {
             pstmt.setInt(1, imageId);

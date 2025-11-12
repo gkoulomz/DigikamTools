@@ -22,14 +22,12 @@ public class GroupLeaderSelector
    * Set file age as criteria for selecting a new group leader.
    * @param byAge MIN selects the youngest file, MAX selects the oldest file.
    *              If Null, leaders will not be selected by age.
-   * @return void
    */
     public void setByAge(MIN_MAX byAge) { this.byAge = byAge; }
   /**
    * Set file size as criteria for selecting a new group leader.
    * @param bySize MIN selects the smallest file, MAX selects the largest file.
    *               If Null, leaders will not be selected by size.
-   * @return void
    */
     public void setBySize(MIN_MAX bySize) { this.bySize = bySize; }
   /**
@@ -38,8 +36,7 @@ public class GroupLeaderSelector
    *                   of a comma has higher precedence than the one to the right.  Group member whose
    *                   image file extension has the highest precedence will be selected.
    *                   If Null, leaders will not be selected by extension.
-   * @return void
-   */
+    */
     public void setByExtension(String extensions) { this.byExtension = extensions; }
   /**
    * Indicates that leaders are to be rotated through the group.  The current leader will
@@ -48,7 +45,6 @@ public class GroupLeaderSelector
    * @param rotate  If true, new leader is selected from the front of the group, and the
    *                current leader will be placed at the end of the group
    *                If false, leaders will not be rotated.
-   * @return void
    */
   public void setRotate(boolean rotate) { this.rotate = rotate; }
 

@@ -1,6 +1,6 @@
 package com.koulomzin.libdigikamtools;
 
-public class AttributeSelector {
+class AttributeSelector {
     private Attribute attribute;
 
     public void setAttribute(Attribute attribute) {

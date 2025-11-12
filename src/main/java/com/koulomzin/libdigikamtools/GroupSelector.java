@@ -28,20 +28,21 @@ public class GroupSelector
     // Setters
   /**
    * specifies that only groups whose size is not smaller than minGroupSize should be processed.
-   * @param minGroupSize
+   * @param minGroupSize Limits selection of groups to those whose size is not smaller than this value.
    */
     public void setMinGroupSize(Integer minGroupSize)
       { this.minGroupSize = minGroupSize;
       }
   /**
    * specifies that only groups whose size is not larger than maxGroupSize should be processed.
-   * @param maxGroupSize
+   * @param maxGroupSize specifies the value for the maximum group size.
+   *
    */
   public void setMaxGroupSize(Integer maxGroupSize)
       { this.maxGroupSize = maxGroupSize; }
   /**
    * Specifies that only groups from this album and those below it should be processed.
-   * @param subAlbum
+   * @param subAlbum The name of the album to use as the search root..
    */
   public void setSubAlbum(String subAlbum) { this.subAlbum = subAlbum; }
 

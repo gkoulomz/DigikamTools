@@ -6,10 +6,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
-import com.koulomzin.libdigikamtools.GroupSelector;
-import com.koulomzin.libdigikamtools.GroupLeaderSelector;
-import com.koulomzin.libdigikamtools.Attribute;
-import com.koulomzin.libdigikamtools.AttributeSelector;
 
 /**
  * Unit tests for the ArgumentParser class.
@@ -17,23 +13,23 @@ import com.koulomzin.libdigikamtools.AttributeSelector;
 public class ArgumentParserTest {
     
    // the following definitions allow me to change spelling and naming without breaking the tests 
-    private static String groupLeaderSelectorKwd = "group";
-    private static String selectKwd = "select";
-    private static String tagKwd = "tag";
-    private static String labelKwd = "label";
-    private static String ageKwd = "age";
-    private static String sizeKwd = "size";
-    private static String extensionKwd = "extension"; 
-    private static String albumKwd = "album";
-    private static String leaderKwd = "leader";
-    private static String intersectionKwd = "intersection";
-    private static String unionKwd = "union";
-    private static String oldestKwd = "oldest";
-    private static String newestKwd = "newest";
-    private static String largestKwd = "largest";
-    private static String smallestKwd = "smallest";
-    private static String minKwd = "min";
-    private static String maxKwd = "max";
+    private static final String groupLeaderSelectorKwd = "group";
+    private static final String selectKwd = "select";
+    private static final String tagKwd = "tag";
+    private static final String labelKwd = "label";
+    private static final String ageKwd = "age";
+    private static final String sizeKwd = "size";
+    private static final String extensionKwd = "extension"; 
+    private static final String albumKwd = "album";
+    private static final String leaderKwd = "leader";
+    private static final String intersectionKwd = "intersection";
+    private static final String unionKwd = "union";
+    private static final String oldestKwd = "oldest";
+    private static final String newestKwd = "newest";
+    private static final String largestKwd = "largest";
+    private static final String smallestKwd = "smallest";
+    private static final String minKwd = "min";
+    private static final String maxKwd = "max";
 
     
     // --- GroupLeaderSelector Tests ---
@@ -101,7 +97,7 @@ public class ArgumentParserTest {
         assertNotNull(parser.getGroupSelector());
         assertEquals(Integer.valueOf(10), parser.getGroupSelector().getMinGroupSize());
         assertEquals(Integer.MAX_VALUE,  parser.getGroupSelector().getMaxGroupSize().intValue());
-        assertEquals("getSubAlbum() did not return null",null,parser.getGroupSelector().getSubAlbum());
+        assertNull("getSubAlbum() did not return null", parser.getGroupSelector().getSubAlbum());
     }
 
     @Test
