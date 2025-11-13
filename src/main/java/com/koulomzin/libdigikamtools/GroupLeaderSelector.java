@@ -15,7 +15,8 @@ public class GroupLeaderSelector
     public MIN_MAX getByAge() { return byAge; }
     public MIN_MAX getBySize() { return bySize; }
     public String getByExtension() { return byExtension; }
-    public boolean isRotate() { return rotate; }
+  @SuppressWarnings("unused")
+  public boolean isRotate() { return rotate; }
 
     // Setters
   /**
@@ -46,6 +47,7 @@ public class GroupLeaderSelector
    *                current leader will be placed at the end of the group
    *                If false, leaders will not be rotated.
    */
+  @SuppressWarnings("unused")
   public void setRotate(boolean rotate) { this.rotate = rotate; }
 
     @Override

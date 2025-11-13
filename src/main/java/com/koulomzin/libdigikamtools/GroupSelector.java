@@ -18,7 +18,8 @@ public class GroupSelector
 
     // Getters
 
-    public boolean isEmpty()
+  @SuppressWarnings("unused")
+  public boolean isEmpty()
     {   return null == minGroupSize && null == maxGroupSize && null == subAlbum;
     }
     public Integer getMinGroupSize() { return minGroupSize; }
@@ -30,7 +31,8 @@ public class GroupSelector
    * specifies that only groups whose size is not smaller than minGroupSize should be processed.
    * @param minGroupSize Limits selection of groups to those whose size is not smaller than this value.
    */
-    public void setMinGroupSize(Integer minGroupSize)
+  @SuppressWarnings("unused")
+  public void setMinGroupSize(Integer minGroupSize)
       { this.minGroupSize = minGroupSize;
       }
   /**
@@ -38,6 +40,7 @@ public class GroupSelector
    * @param maxGroupSize specifies the value for the maximum group size.
    *
    */
+  @SuppressWarnings("unused")
   public void setMaxGroupSize(Integer maxGroupSize)
       { this.maxGroupSize = maxGroupSize; }
   /**
@@ -47,6 +50,7 @@ public class GroupSelector
   public void setSubAlbum(String subAlbum) { this.subAlbum = subAlbum; }
 
     @Override
+    @SuppressWarnings("unused")
     public String toString()
     {   StringBuilder sb = new StringBuilder();
         if (minGroupSize != null || maxGroupSize != null)

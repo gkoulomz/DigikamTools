@@ -177,7 +177,8 @@ public class ArgumentParserTest {
         String[] args = {"/db/path", tagKwd, leaderKwd};
         ArgumentParser parser = new ArgumentParser(args);
 
-        assertEquals(ArgumentParser.Action.TAG_SELECTOR, parser.getAction());
+        assertEquals(ArgumentParser.Action.TAG_SELECTOR,
+                     parser.getAction());
         assertNotNull(parser.getTagSelector());
         assertEquals(Attribute.LEADER, parser.getTagSelector().getAttribute());
     }
