@@ -1,19 +1,18 @@
 package com.koulomzin.libdigikamtools;
 
 import java.util.Arrays;
-import java.util.Iterator;
-import java.util.List;
+import java.util.LinkedList;
 
 /**
  * Parses command-line arguments to configure an action for the digikamTools library.
  * <p>
- * <h3>Command-line Structure</h3>
+ * <h2>Command-line Structure</h2>
  * The arguments are expected to follow the general form:
  * <pre>{@code 'dbPath' 'action' [qualifier] [parameters...]}</pre>
  *
  * <h3>Argument Details</h3>
  * <ul>
- *     <li><b>{@code dbPath}</b>: The required path to a database file.</li>
+ *     <li><b>{@code dbPath}</b>: The (required) path to a database file.</li>
  *     <li>
  *         <b>{@code action}</b>: A required keyword defining the main operation. It can be one of:
  *         <ul>
@@ -48,7 +47,7 @@ import java.util.List;
  * <h3>General Parsing Rules</h3>
  * <ul>
  *     <li><b>Abbreviations:</b> For all constant keywords (actions, qualifiers, parameters),
- *     abbreviations are allowed
+ *     abbreviations as short as 3 characters are allowed.
  *         (e.g., {@code "sel"} for {@code "select"}).</li>
  *     <li><b>Case-Insensitive:</b> All arguments are processed in a case-insensitive manner.</li>
  *     <li><b>Error Handling:</b> Missing required elements will cause an
@@ -76,60 +75,108 @@ import java.util.List;
  * qualifier == 'leader'       => setAttribute(Attribute.LEADER)
  * qualifier == 'intersection' => setAttribute(Attribute.INTERSECTION)
  * qualifier == 'union'        => setAttribute(Attribute.UNION)</pre>
+ * <pre>
+ *
+ * All the methods that consume arguments from the arg linked list observe the following contract:
+ *   * Each method consumes (removes) elements only from the front of the args list.
+ *   * Each method consumes exactly all element belonging to the construct is is parsing
+ *     (not more, not less).
+ *   * If a method removes too many elements, it must put them back in their original order
+ *     before exiting.
+ *     (This  is required since in at least one case, the number of parameters can vary.  Therefore
+ *     the parse routine cannot know it has consumed all it should until it gets an element not belonging
+ *     to it.)
  */
+
 public class ArgumentParser
   {
     private final String              dbPath;
-    private final Action              action;
+    private       Action[]            actions;
     private       GroupSelector       groupSelector;
     private       GroupLeaderSelector groupLeaderSelector;
     private       AttributeSelector   tagSelector;
     private       AttributeSelector   labelSelector;
 
 
-    public enum Action
-      {
-        SELECT, // SELECT means we are going to operate on a sub-set images in the db.
-        //        Specifically, we will restrict our attention to groups within a certain size range
-        //        or under a certain album in the album tree.
-        //
-        GROUP_LEADER_SELECTOR,  // GROUP_LEADER_SELECTOR means we will select a (new) group
-        // leader for a group
-        TAG_SELECTOR,  // TAG_SELECTOR means we will be making all the tags of the group the same.
-        LABEL_SELECTOR // LABEL_SELECTOR means we will be making all the labels of the group the
-        // same.
-      }
 
+    /**
+     * Defines the Actions supported digkam tools library.
+     */
+    enum Action
+      { /**
+       * signifies that we are going to operate on a sub-set images in the db.
+       *         Specifically, we will restrict our attention to groups within a certain size range
+       *         or under a certain album in the album tree.
+       */
+      SELECT,
+        /**
+         * signifies that we will select a (new) group leader for a group
+         */
+        GROUP_LEADER_SELECTOR,
+        /**
+         * signifies that we will be making all the tags of the group the same.
+         */
+        TAG_SELECTOR,
+        /** signifies that we will be making all the labels of the group the same. */
+        LABEL_SELECTOR
+      }
+    private       Action              action;
+
+/**
+ * Parses command-line arguments to configure an action for the digikamTools library.
+ * Stores parsed qualifiers and parameters for easy access by the GroupNormalizer class.
+ * @param args Command-line arguments, as obtained from main().
+ */
     public ArgumentParser(String[] args)
       {
-        if (args == null || args.length < 2)
-        {
-          throw new IllegalArgumentException("Usage: dbPath action [qualifier] [parameters...]");
-        }
+        LinkedList<String> argll = new LinkedList<String>(Arrays.asList(args));
 
-        List<String>     argList  = Arrays.asList(args);
-        Iterator<String> iterator = argList.stream().map(String::toLowerCase).iterator();
-        this.dbPath = iterator.next();
-        this.action = parseAction(iterator.next()); //action consumed; pointing set to next 
+        System.out.println("args: "+argll.toString());
+
+        if (argll == null || argll.size()<3)
+          {
+            throw new IllegalArgumentException("Usage: dbPath action [qualifier] [parameters...]");
+          }
+
+
+
+        dbPath = argll.pop();
         // element (i.e. i++)
+        if (argll.size()<=0)
+          throw new IllegalArgumentException("Missing action");
 
-        switch (action)
-        {
-          case SELECT:
-            parseSelect(iterator);
-            break;
-          case GROUP_LEADER_SELECTOR:
-            parseGroupLeaderSelector(iterator);
-            break;
-          case TAG_SELECTOR:
-            this.tagSelector = parseAttributeSelector(iterator);
-            break;
-          case LABEL_SELECTOR:
-            this.labelSelector = parseAttributeSelector(iterator);
-            break;
-        }
+//        for (action = parseAction(argll.pop());
+//             argll.size()>0;
+//             argll.size()>0 ? action = parseAction(argll.pop()) : null)
+          while (argll.size()>0)
+          { action = parseAction(argll.pop());
+            switch (action)
+              { case SELECT:
+                  if (groupSelector != null)
+                    throw new IllegalArgumentException("Multiple select expressions not allowed");
+                  parseSelect(argll);
+                  break;
+                case GROUP_LEADER_SELECTOR:
+                  if (groupLeaderSelector != null)
+                    throw new IllegalArgumentException("Multiple groupLeaderSelector expressions not allowed");
+                  parseGroupLeaderSelector(argll);
+                  break;
+                case TAG_SELECTOR:
+                  if (tagSelector != null)
+                    throw new IllegalArgumentException("Multiple tagSelector expressions not allowed");
+                  this.tagSelector = parseAttributeSelector(argll);
+                  break;
+                case LABEL_SELECTOR:
+                  if (labelSelector != null)
+                    throw new IllegalArgumentException("Multiple labelSelector expressions not allowed");
+                  this.labelSelector = parseAttributeSelector(argll);
+                  break;
+                default:
+                    throw new IllegalArgumentException("Invalid action: " + action);
+              }
+
+          }
       }
-
     private Action parseAction(String actionStr)
       {
         if (actionStr.startsWith("sel"))
@@ -149,27 +196,27 @@ public class ArgumentParser
      * on exit from this method, iterator is positioned on the first element after
      * the select expression.
      *
-     * @param iterator Iterator into the command-line arguments.
+     * @param argll Iterator into the command-line arguments.
      */
-    private void parseSelect(Iterator<String> iterator)
+    private void parseSelect(LinkedList<String> argll)
       {
         Integer min         = null;
         Integer max         = null;
         String  album       = null;
         String  currentItem = null;
         //on entry, interator sitting on qualifier == select
-        for (currentItem = iterator.next();
-             currentItem.equals("size") || currentItem.equals("album");
-             currentItem = iterator.next())
+        //the loop will overshoot, so will have to restore the LL
+        for (currentItem = argll.pop();
+             currentItem.startsWith("siz") || currentItem.startsWith("alb");
+             currentItem = argll.pop())
         { // loop initialization puts us on the first qualifier, size or album
-          if (currentItem.equals("size") && iterator.hasNext()) // size qualifier has 1 or 2 
+          if (currentItem.startsWith("siz") && argll.size()>0) // size qualifier has 1 or 2
           // parameters
-          {
-            int argCount = 0;
-            //while (iterator.hasNext()) // look for arguments for size
-            for (currentItem = iterator.next(); //consumes first argument
+          { int argCount = 0;
+            //while (argll.size()>0) // look for arguments for size
+            for (currentItem = argll.pop(); //consumes first argument
                  currentItem.contains("="); //todo: could add && argcount <2
-                 currentItem = iterator.next())
+                 currentItem = argll.pop())  //this is where we overshoot
             { // loop initialization starts us on the first argument for size
               if (currentItem.contains("="))//todo: this may not be necessary
               {
@@ -178,9 +225,9 @@ public class ArgumentParser
                 String[] parts = currentItem.split("=");
                 if (parts.length != 2)
                   throw new IllegalArgumentException("Invalid size parameter");
-                if (parts[0].equals("min"))
+                if (parts[0].startsWith("min"))
                   min = Integer.parseInt(parts[1]);
-                if (parts[0].equals("max"))
+                if (parts[0].startsWith("max"))
                   max = Integer.parseInt(parts[1]);
                 argCount++;
                 if (argCount == 2)
@@ -193,39 +240,39 @@ public class ArgumentParser
                   throw new IllegalArgumentException("Invalid number of size parameters");
                 break; //prevents consumption of additional tokens by argument loop
               }
-              if (!iterator.hasNext())
+              if (argll.size()<=0) //list is 
                 break;
-              // loop implicitly does iterator.next() when gets to end brace.
+              // loop implicitly does argll.pop() when gets to end brace.
             } // end of look for arguments loop;
           }
-          if (currentItem.equals("album"))
+          if (currentItem.startsWith("alb"))
           {
-            if (iterator.hasNext())
+            if (argll.size()>0)
             {
-              album = iterator.next();
+              album = argll.pop();
             }
             else
             {
               throw new IllegalArgumentException("Missing album path");
             }
           }
-          if (!iterator.hasNext())
+          if (argll.size()<=0)
             break;
         }//end of parse select loop
-
-        this.groupSelector = new GroupSelector(min, max, album);
+        groupSelector = new GroupSelector(min, max,album); // save what we found
+        argll.push(currentItem); //return the over-shoot argument to LL
       }
 
-    private void parseGroupLeaderSelector(Iterator<String> iterator)
+    private void parseGroupLeaderSelector(LinkedList<String> argll)
       {
         this.groupLeaderSelector = new GroupLeaderSelector();
-        if (!iterator.hasNext())
+        if (argll.size()<=0)
           throw new IllegalArgumentException("Missing qualifier for groupLeaderSelector");
-        String qualifier = iterator.next();
+        String qualifier = argll.pop();
 
-        if (!iterator.hasNext())
+        if (argll.size()<=0)
           throw new IllegalArgumentException("Missing parameter for " + qualifier);
-        String parameter = iterator.next();
+        String parameter = argll.pop();
 
         if (qualifier.startsWith("age"))
         {
@@ -242,7 +289,7 @@ public class ArgumentParser
             throw new IllegalArgumentException("Invalid parameter for age: " + parameter);
           }
         }
-        else if (qualifier.startsWith("size"))
+        else if (qualifier.startsWith("siz"))
         {
           if (parameter.startsWith("lar"))
           {
@@ -259,19 +306,20 @@ public class ArgumentParser
         }
         else if (qualifier.startsWith("ext"))
         {
-          groupLeaderSelector.setByExtension(parameter);
+          groupLeaderSelector.setExtensionPrecedence(parameter);
         }
         else
         {
           throw new IllegalArgumentException("Invalid qualifier for groupLeaderSelector: " + qualifier);
         }
+        return;
       }
 
-    private AttributeSelector parseAttributeSelector(Iterator<String> iterator)
+    private AttributeSelector parseAttributeSelector(LinkedList<String> argll)
       {
-        if (!iterator.hasNext())
+        if (argll.size()<=0)
           throw new IllegalArgumentException("Missing qualifier for attribute selector");
-        String            qualifier         = iterator.next();
+        String            qualifier         = argll.pop();
         AttributeSelector attributeSelector = new AttributeSelector();
 
         if (qualifier.startsWith("lea"))

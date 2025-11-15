@@ -43,7 +43,7 @@ public class ArgumentParserTest {
         assertNotNull(parser.getGroupLeaderSelector());
         assertEquals(GroupLeaderSelector.MIN_MAX.MAX, parser.getGroupLeaderSelector().getByAge());
         assertNull(parser.getGroupLeaderSelector().getBySize());
-        assertNull(parser.getGroupLeaderSelector().getByExtension());
+        assertNull(parser.getGroupLeaderSelector().getExtensionPrecedence());
     }
 
     @Test
@@ -83,7 +83,7 @@ public class ArgumentParserTest {
 
         assertEquals(ArgumentParser.Action.GROUP_LEADER_SELECTOR, parser.getAction());
         assertNotNull(parser.getGroupLeaderSelector());
-        assertEquals("jpg,png,gif", parser.getGroupLeaderSelector().getByExtension());
+        assertEquals("jpg,png,gif", parser.getGroupLeaderSelector().getExtensionPrecedence());
     }
 
     // --- Select Action Tests ---

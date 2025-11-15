@@ -1,12 +1,14 @@
 package com.koulomzin.libdigikamtools;
 
 import java.io.PrintStream;
+import java.nio.channels.IllegalSelectorException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -23,8 +25,8 @@ import java.util.stream.Collectors;
  */
 public class GroupNormalizer
   {
-    private static final PrintStream CONSOLE      = System.out;
-    private static final boolean     runningJunit = isJUnitTest();
+    private static final PrintStream CONSOLE = System.out;
+    private static final boolean runningJunit = isJUnitTest();
 
     private Map<Integer, List<Integer>> groups = null;
 
@@ -49,11 +51,10 @@ public class GroupNormalizer
       {
         return group.getKey() + ": ("
                + group.getValue().stream()
-                 .map(String::valueOf)
+                .map(String::valueOf)
                  .collect(Collectors.joining(", "))
                + ")";
       }
-
     /**
      * when in Junit, will print into both the captured Junit stream, as well as to the console
      * When not in Junit, will only print to the console.
@@ -61,11 +62,9 @@ public class GroupNormalizer
      * @param text
      */
     private static void output(String text)
-      {
-        System.out.println(text);  //goes to Junit when under Junit, stdout otherwise.
+      { System.out.println(text);  //goes to Junit when under Junit, stdout otherwise.
         if (runningJunit)
-          {
-            CONSOLE.println(text); //Always goes to stdout
+          { CONSOLE.println(text); //Always goes to stdout
           }
       }
     private final Connection connection;
@@ -91,11 +90,11 @@ public class GroupNormalizer
             if (connection != null && !connection.isClosed())
               {
                 connection.close();
-              }
+            }
           } catch (SQLException e)
           {
             output("Exception while closing DB: " + e.getMessage());
-          }
+            }
       }
 
     /**
@@ -143,28 +142,24 @@ public class GroupNormalizer
 
       { //Note: the approach here is a  bit brute force, getting all the groups, then winnowing them down.
         //It is probably possible to do at least some of this in the query.
-        Map<Integer, List<Integer>> groups        = getAllGroups();
-        GroupSelector               groupSelector = parsedArgs.getGroupSelector();
+        Map<Integer, List<Integer>> groups = getAllGroups();
+        GroupSelector groupSelector = parsedArgs.getGroupSelector();
         if (groupSelector != null)
-          {
-            String album = groupSelector.getSubAlbum();
+          { String album = groupSelector.getSubAlbum();
             if (album != null && album != "")
               {
                 groups = filterGroupsByAlbum(groups, album);
               }
             if (0 < groupSelector.getMinGroupSize() || groupSelector.getMaxGroupSize() < Integer.MAX_VALUE)
-              {
-                groups = filterGroupsBySize(groups,
+              { groups = filterGroupsBySize(groups,
                                             groupSelector.getMinGroupSize(),
                                             groupSelector.getMaxGroupSize());
               }
             if (groups.size() <= 0)
-              {
-                output("WARNING: No groups were found that match the selection criteria");
+              { output("WARNING: No groups were found that match the selection criteria");
               }
-          }
-        else
-          output("Note: No selector was specified");
+         }
+        else output("Note: No selector was specified");
         return groups;
       }
 
@@ -244,16 +239,14 @@ public class GroupNormalizer
      */
     private int getNewLeader(List<Integer> group,
                              ArgumentParser parsedArguments)
-    throws SQLException
-      {
-        GroupLeaderSelector         selector   = parsedArguments.getGroupLeaderSelector();
-        List<String>                extensions = selector.getExtensionPrecedence();
-        GroupLeaderSelector.MIN_MAX ageParam   = selector.getByAge();
-        GroupLeaderSelector.MIN_MAX sizeParam  = selector.getBySize();
-        int                         newLeader  = -1;
+    throws SQLException, IllegalStateException
+      { GroupLeaderSelector selector = parsedArguments.getGroupLeaderSelector();
+        List<String> extensions = selector.getExtensionPrecedence();
+        GroupLeaderSelector.MIN_MAX ageParam = selector.getByAge();
+        GroupLeaderSelector.MIN_MAX sizeParam = selector.getBySize();
+        int newLeader = -1;
         if (extensions != null)
-          {
-            newLeader = getNewLeaderByExtension(group, extensions);
+          { newLeader = getNewLeaderByExtension(group,extensions);
           }
         else if (ageParam != null)
           {
@@ -263,13 +256,16 @@ public class GroupNormalizer
           {
             newLeader = getNewLeaderByFileSize(group, sizeParam);
           }
+        if (newLeader == -1)
+          { throw (new IllegalStateException("was not able to find a new leader"));
+          }
         return newLeader;
       }
     /**
      * Determines the new group leader based on the image creation date.
      * Corresponds to specification criterion 'a'.
      *
-     * @param group         A list of image IDs in the group.
+     * @param group  A list of image IDs in the group.
      * @param newest_oldest GroupLeaderSelector.MIN_MAX.MIN means newest (minimum age).
      *                      while MAX means oldest (maxiumum age).
      * @return The ID of the new leader; -1 if unable to find one.
@@ -277,26 +273,24 @@ public class GroupNormalizer
     @SuppressWarnings ("unused")
     private int getNewLeaderByDate(List<Integer> group,
                                    GroupLeaderSelector.MIN_MAX newest_oldest)
-    throws SQLException
-      {
-        int  newLeader    = -1;
-        long latestDate   = Long.MIN_VALUE;
+                            throws SQLException
+      { int  newLeader  = -1;
+        long latestDate = Long.MIN_VALUE;
         long earliestDate = Long.MAX_VALUE;
         if (newest_oldest == GroupLeaderSelector.MIN_MAX.MIN)
           {
             for (int imageId : group)
               {
                 long creationDate = getImageCreationDate(imageId);
-                if (creationDate != -1 //only consider valid dates
-                    &&
-                    creationDate > latestDate) // new latest date
-                  {
-                    latestDate = creationDate;
-                    newLeader = imageId;
-                  }
-              }
-            return newLeader;
-          }
+                  if (creationDate != -1 //only consider valid dates
+                      &&
+                      creationDate > latestDate) // new latest date
+                    { latestDate = creationDate;
+                      newLeader = imageId;
+                    }
+                }
+              return newLeader;
+            }
         else if (newest_oldest == GroupLeaderSelector.MIN_MAX.MAX)
           {
             for (int imageId : group)
@@ -305,13 +299,12 @@ public class GroupNormalizer
                 if (creationDate != -1 //only consider valid dates
                     &&
                     creationDate < earliestDate) // new latest date
-                  {
-                    earliestDate = creationDate;
+                  { earliestDate = creationDate;
                     newLeader = imageId;
                   }
               }
-            return newLeader;
-          }
+              return newLeader;
+            }
         throw new IllegalArgumentException("should never get here - enum only has MIN and MAX values");
         //return -1;
       }
@@ -320,16 +313,15 @@ public class GroupNormalizer
      * Determines the new group leader based on the image file size.
      * Corresponds to specification criterion 'b'.
      *
-     * @param group            A list of image IDs in the group.
+     * @param group   A list of image IDs in the group.
      * @param smallest_largest
      * @return The ID of the new leader; -1 if could not find one.
      */
     @SuppressWarnings ("unused")
     private int getNewLeaderByFileSize(List<Integer> group,
                                        GroupLeaderSelector.MIN_MAX smallest_largest)
-    throws SQLException
-      {
-        int  newLeader = -1;
+                                    throws SQLException
+      { int  newLeader    = -1;
         long extremeSize;
 
         if (smallest_largest == GroupLeaderSelector.MIN_MAX.MIN)
@@ -349,25 +341,25 @@ public class GroupNormalizer
                 return newLeader;
               }
           }
-        else if (smallest_largest == GroupLeaderSelector.MIN_MAX.MAX)
+        else
+        if (smallest_largest == GroupLeaderSelector.MIN_MAX.MAX)
           {//looking for smallest
             extremeSize = Integer.MIN_VALUE;
             for (int imageId : group)
-              {
-                ImageInfo info = getImageInfo(imageId);
+              { ImageInfo info = getImageInfo(imageId);
                 if (info != null)
                   {
                     if (info.size < extremeSize)
                       {
                         extremeSize = info.size;
-                        newLeader = imageId;
-                      }
+                      newLeader = imageId;
+                    }
                   }
               }
-            return newLeader;
+              return newLeader;
           }
-        throw new IllegalArgumentException("should never get here, both values of MIN_MAX tested,");
-        //return -1;
+          throw new IllegalArgumentException("should never get here, both values of MIN_MAX tested," );
+          //return -1;
       }
 
     /**
@@ -381,17 +373,14 @@ public class GroupNormalizer
     @SuppressWarnings ("unused")
     private int getNewLeaderByExtension(List<Integer> group,
                                         List<String> extensionPrecedence)
-    throws SQLException
-      {
-        int newLeader      = -1;
+                                throws SQLException
+      { int newLeader      = -1;
         int bestPrecedence = Integer.MAX_VALUE;
 
         for (int imageId : group)
-          {
-            ImageInfo info = getImageInfo(imageId);
+          { ImageInfo info = getImageInfo(imageId);
             if (info != null)
-              {
-                String extension  = getFileExtension(info.name);
+              { String extension  = getFileExtension(info.name);
                 int    precedence = extensionPrecedence.indexOf(extension.toLowerCase());
                 if (precedence == -1)
                   {
@@ -400,8 +389,7 @@ public class GroupNormalizer
                   }
 
                 if (precedence < bestPrecedence)
-                  {
-                    bestPrecedence = precedence;
+                  { bestPrecedence = precedence;
                     newLeader = imageId;
                   }
               }
@@ -416,18 +404,16 @@ public class GroupNormalizer
      * @return The file extension, including the dot.
      */
     private String getFileExtension(String fileName)
-      {
-        int lastIndexOf = fileName.lastIndexOf(".");
+      { int lastIndexOf = fileName.lastIndexOf(".");
         if (lastIndexOf == -1)
-          {
-            return ""; // No extension
+          { return ""; // No extension
           }
         return fileName.substring(lastIndexOf);
       }
 
-    //todo: abandon idea of rotation, since db will not honor any
-    // order I try to impose.  However, a SWAP for groups fo 2 would be well
-    // defined.
+      //todo: abandon idea of rotation, since db will not honor any
+      // order I try to impose.  However, a SWAP for groups fo 2 would be well
+      // defined.
     /**
      * Determines the new group leader by rotating the current leader.
      * Corresponds to specification criterion 'd'.
@@ -455,20 +441,21 @@ public class GroupNormalizer
      * and creating new relations pointing to the new leader.
      * The operation is performed in a transaction to ensure atomicity.
      *
-     * @param oldLeader    The ID of the current leader.
+     * @param group    The map entry representing the group.
      * @param newLeader    The ID of the new leader.
-     * @param groupMembers A list of all member IDs in the group.
+     * @return A new Map.Entry representing the updated group.
      */
     @SuppressWarnings ("unused")
     private Map.Entry<Integer,List<Integer>> updateGroupLeader(Map.Entry<Integer,List<Integer>> group,
-                                   int newLeader)
-                                   throws SQLException
+                                                               int newLeader)
+                                                               throws SQLException
       {
         String deleteQuery          = "DELETE FROM ImageRelations WHERE object = ? AND type = 2";
         String insertQuery          = "INSERT INTO ImageRelations (subject, object, type) VALUES (?, ?, 2)";
         int           oldLeader     = group.getKey();
         List<Integer> groupMembers  = group.getValue();
-        Map.Entry<Integer,List<Integer>> newGroup;
+        Map.Entry<Integer,List<Integer>> newGroup = null;
+
         try
           { // -- BEGIN TRANSACTION --
             connection.setAutoCommit(false);
@@ -481,8 +468,6 @@ public class GroupNormalizer
               }
 
             // Create new group entries with the new leader
-            Map.Entry<Integer,List<Integer>> newGroup;
-
             try (PreparedStatement pstmt = connection.prepareStatement(insertQuery))
               { for (int memberId : groupMembers)
                   { if (memberId != newLeader)
@@ -496,6 +481,7 @@ public class GroupNormalizer
 
             // -- COMMIT TRANSACTION --
             connection.commit();
+            newGroup = new AbstractMap.SimpleEntry<>(newLeader, groupMembers);
           } catch (SQLException e)
           { // -- ROLLBACK TRANSACTION --
             connection.rollback();
@@ -504,6 +490,7 @@ public class GroupNormalizer
           {
             connection.setAutoCommit(true);
           }
+        return newGroup;
       }
 
     /**
@@ -607,7 +594,7 @@ public class GroupNormalizer
     /**
      * Checks if all images in a group belong to a set of allowed album IDs.
      *
-     * @param groupMembers    A list of image IDs in the group.
+     * @param groupMembers    A list of image IDs in the g
      * @param allowedAlbumIds A set of album IDs that are in scope.
      * @return true if all images are in scope, false otherwise.
      */
@@ -649,6 +636,8 @@ public class GroupNormalizer
         // The group is valid only if all its members were found and were in scope.
         return foundImagesCount == groupMembers.size();
       }
+
+
     /**
      * Replaces all group leaders according to the qualifiers specified in parsedArgs.
      *
@@ -659,17 +648,17 @@ public class GroupNormalizer
                                   ArgumentParser parsedArgs)
       {
         for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
-          {
+          { int oldLeader = group.getKey();
             GroupLeaderSelector selector = parsedArgs.getGroupLeaderSelector();
             output("Processing group " + groupToString(group));
             try
               { int newLeader = getNewLeader(group.getValue(), parsedArgs);
-                if (newLeader != -1)
-                  { updateGroupLeader(group.getKey(), newLeader, group.getValue());
+                if (newLeader != oldLeader)
+                  { group = updateGroupLeader(group, newLeader);
                     output("resulting group " + groupToString(group) + " with new leader");
                   }
                 else
-                  { output("WARNING: Could not find a new leader for group " + groupToString(group));
+                  { output("new leader would be same as old; do nothing.");
                   }
               } catch (SQLException e)
               {
@@ -684,7 +673,9 @@ public class GroupNormalizer
      * Parses command-line arguments to determine the database path and normalization criteria.
      */
     public static void main(String[] args)
-      {
+      { if (isJUnitTest())
+          output("Running in JUnit test mode");
+
         if (args.length < 2)
           { output("Usage: GroupNormalizer <db_path> <action> [qualifiers...]");
             return;
@@ -713,7 +704,7 @@ public class GroupNormalizer
 
             String dbPath = parsedArgs.getDbPath();
             normalizer = new GroupNormalizer(dbPath);
-            output("Successfully connected to the database.");
+                output("Successfully connected to the database.");
 
             Map<Integer, List<Integer>> groups = normalizer.getSelectGroups(parsedArgs);
             output("Found " + groups.size() + " groups");
@@ -722,24 +713,17 @@ public class GroupNormalizer
                 normalizer.replaceLeaderOfAllGroups(groups, parsedArgs);
               }
 
-          }
-        catch (SQLException e)
-            {
-              System.err.println("Database operation failed: " + e.getMessage());
-              // e.printStackTrace();
-            }
-          catch (Exception e)
-            { output("Exception: "+e.getLocalizedMessage());
-              System.out.flush();
-              System.err.flush();
-              e.printStackTrace();
-            }
-        finally
+          } catch (IllegalArgumentException e)
           {
-            if (normalizer != null)
-              normalizer.disconnect();
-            output("\nDone");
+            System.err.println("Argument parsing error: " + e.getMessage());
+          } catch (SQLException e)
+          {
+            // This block is now safe to include, as it will only be reached in a non-test run.
+           //fixme: if (!runningJunit)
+              {
+                System.err.println("Database connection failed: " + e.getMessage());
+                e.printStackTrace();
+              }
           }
       }
-
   }
