@@ -137,18 +137,12 @@ public class ArgumentParser
           {
             throw new IllegalArgumentException("Usage: dbPath action [qualifier] [parameters...]");
           }
-
-
-
         dbPath = argll.pop();
-        // element (i.e. i++)
+
         if (argll.size()<=0)
           throw new IllegalArgumentException("Missing action");
 
-//        for (action = parseAction(argll.pop());
-//             argll.size()>0;
-//             argll.size()>0 ? action = parseAction(argll.pop()) : null)
-          while (argll.size()>0)
+        while (argll.size()>0)
           { action = parseAction(argll.pop());
             switch (action)
               { case SELECT:
@@ -206,62 +200,53 @@ public class ArgumentParser
         String  currentItem = null;
         //on entry, interator sitting on qualifier == select
         //the loop will overshoot, so will have to restore the LL
-        for (currentItem = argll.pop();
-             currentItem.startsWith("siz") || currentItem.startsWith("alb");
-             currentItem = argll.pop())
+        currentItem = argll.pop();
+        while ( currentItem.startsWith("siz") || currentItem.startsWith("alb"))
         { // loop initialization puts us on the first qualifier, size or album
           if (currentItem.startsWith("siz") && argll.size()>0) // size qualifier has 1 or 2
-          // parameters
-          { int argCount = 0;
-            //while (argll.size()>0) // look for arguments for size
-            for (currentItem = argll.pop(); //consumes first argument
-                 currentItem.contains("="); //todo: could add && argcount <2
-                 currentItem = argll.pop())  //this is where we overshoot
-            { // loop initialization starts us on the first argument for size
-              if (currentItem.contains("="))//todo: this may not be necessary
-              {
-                if (argCount > 2)
+            { // process one or two size parameters.
+              int argCount = 0;
+              currentItem = argll.pop();
+              while (currentItem.contains("="))
+              { if (argCount > 2)
                   throw new IllegalArgumentException("Invalid number of size parameters");
                 String[] parts = currentItem.split("=");
                 if (parts.length != 2)
                   throw new IllegalArgumentException("Invalid size parameter");
+                int value = Integer.parseInt(parts[1]);
                 if (parts[0].startsWith("min"))
-                  min = Integer.parseInt(parts[1]);
+                  min = value;
+                else
                 if (parts[0].startsWith("max"))
-                  max = Integer.parseInt(parts[1]);
+                  max = value;
+                else
+                  throw new IllegalArgumentException("expecting either min or max in size parameter: "+parts[0]);
                 argCount++;
-                if (argCount == 2)
-                  break; //prevents consumption of additional tokens by argument loop
-              }
-              else  // not an argument for size//todo: this may not be necessary
-              // cursor is on the next item, which should not be a size arg.
-              {
-                if (argCount < 1)
-                  throw new IllegalArgumentException("Invalid number of size parameters");
-                break; //prevents consumption of additional tokens by argument loop
-              }
-              if (argll.size()<=0) //list is 
-                break;
-              // loop implicitly does argll.pop() when gets to end brace.
-            } // end of look for arguments loop;
-          }
-          if (currentItem.startsWith("alb"))
-          {
-            if (argll.size()>0)
-            {
-              album = argll.pop();
+
+               if (argll.size() >0)
+                  currentItem = argll.pop(); //this is where we overshoot
+                else
+                  break;
+              } // end of look for arguments loop;
+              if (argCount <1)
+                throw new IllegalArgumentException("Invalid number of size parameters");
             }
-            else
-            {
-              throw new IllegalArgumentException("Missing album path");
-            }
-          }
+          if (currentItem.startsWith("alb") && argll.size()>0)
+              { // process an album path parameter
+                if (argll.size()>0)
+                { album = argll.pop();
+                }
+                else
+                { throw new IllegalArgumentException("Missing album path parameter");
+                }
+              }
           if (argll.size()<=0)
             break;
+              ;
+          currentItem = argll.pop();
         }//end of parse select loop
         groupSelector = new GroupSelector(min, max,album); // save what we found
-        argll.push(currentItem); //return the over-shoot argument to LL
-      }
+       }
 
     private void parseGroupLeaderSelector(LinkedList<String> argll)
       {

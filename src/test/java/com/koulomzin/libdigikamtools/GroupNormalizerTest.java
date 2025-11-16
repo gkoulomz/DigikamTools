@@ -47,8 +47,10 @@ public class GroupNormalizerTest
     private final PrintStream           originalOut = System.out;
     private final PrintStream           originalErr = System.err;
     //noinspection SpellCheckingInspection
-    private final String                db          = "C:/Users/George/Documents/PhotoLocal" +
-                                                      "/digikam4.db";
+    private final String                db          =  "c:/users/george/documents/photolocal/digikam4.db";
+    //using the tempDb ctor causes a fresh, temporary db file to be created, and discarded when done.
+    // This may be A GOOD THING for some tests!!  (see note in GroupNormalizer ctor).
+    private final String                tempDb      = "//"+db;
 
     @Before
     public void setUpStreams()
@@ -81,42 +83,135 @@ public class GroupNormalizerTest
     @Test
     public void testMain_GroupLeaderSelector_AgeOldest()
       {
-        String[] args = {db, "group", "age", "oldest"};
+        String[] args = {tempDb, "select", "album", "/test/just2","group", "age", "oldest"};
         GroupNormalizer.main(args);
-        assertOutputContains("c:/users/george/documents/photolocal/digikam4.db, group, age, oldest",
-                             "Group Leader Selector: byAge=MAX");
+        assertOutputContains("found 1 groups","modified 1 groups");
       }
 
     @Test
     public void testMain_GroupLeaderSelector_AgeNewest()
       {
-        String[] args = {db, "group", "age", "newest"};
+        String[] args = {tempDb, "select", "album", "/test/just2","group", "age", "newest"};
         GroupNormalizer.main(args);
-        assertOutputContains("Group Leader Selector: byAge=MIN");
+        assertOutputContains("found 1 groups","modified 1 groups");
       }
-
     @Test
     public void testMain_GroupLeaderSelector_SizeLargest()
       {
-        String[] args = {db, "group", "size", "largest"};
+        String[] args = {tempDb, "select", "album", "/test/just2","group", "size", "largest"};
         GroupNormalizer.main(args);
-        assertOutputContains("Group Leader Selector: bySize=MAX");
+        assertOutputContains("Found 1 groups",
+                             "Processing group:",
+                             "Modified 1 groups");
+      }
+
+    @Test
+    public void testMain_GroupLeaderSelector_SizeLargest_just2()
+      {
+        String[] args = {db, "select", "album", "/test/just2", "group", "size", "largest"};
+        GroupNormalizer.main(args);
+        assertOutputContains("Found 1 groups",
+                             "Processing group:",
+                             "Modified 0 groups");
+      }
+
+    @Test
+    public void testMain_GroupLeaderSelector_SizeLargest_just2_revert()
+      {
+        String[] args = {db, "select", "album", "/test/just2", "group", "size", "smallest"};
+        GroupNormalizer.main(args);
+        assertOutputContains("Found 1 groups",
+                             "Processing group:",
+                             "Modified 1 groups");
       }
 
     @Test
     public void testMain_GroupLeaderSelector_SizeSmallest()
       {
-        String[] args = {db, "group", "size", "smallest"};
+        String[] args = {tempDb, "group", "size", "smallest"};
         GroupNormalizer.main(args);
-        assertOutputContains("Group Leader Selector: bySize=MIN");
+        assertOutputContains("Found 26198 groups",
+                             "Processing group:",
+                             "Modified 26198 groups");
       }
 
     @Test
-    public void testMain_GroupLeaderSelector_Extension()
+    public void testMain_GroupLeaderSelector_SizeSmallest_just2()
       {
-        String[] args = {db, "group", "extension", "jpg,png,gif"};
+        String[] args = {tempDb, "select", "album", "/test/just2", "group", "size", "smallest"};
         GroupNormalizer.main(args);
-        assertOutputContains("Group Leader Selector: ByExtension='jpg,png,gif'");
+        assertOutputContains("Found 1 groups",
+                             "Processing group:",
+                             "Modified 1 groups");
+      }
+    /** if the precedence specification is bogus, nothing should happen
+     *
+     */
+    @Test
+    public void testMain_GroupLeaderSelector_Extension_extPrecedenceUndefined()
+      {
+        String[] args = {db,  "select", "album", "/test/just2",  "group", "extension", "xxx,yyy"};
+        GroupNormalizer.main(args);
+        assertOutputContains("Found 1 groups",
+                             "Processing group:",
+                             "New leader should be same as old; do nothing.",
+                             "Modified 0 groups"
+                            );
+      }
+    /** we expect the groups to already have leader with correct precedence
+     *
+     */
+    @Test
+    public void testMain_GroupLeaderSelector_Extension_noChange()
+      {
+        String[] args = {db,  "select", "album", "/test/just2",  "group", "extension", ".jpg,.cr2"};
+        GroupNormalizer.main(args);
+        assertOutputContains("Found 1 groups",
+                             "Processing group:",
+                             "New leader should be same as old; do nothing.",
+                             "Modified 0 groups"
+                             );
+      }
+    /** If the extension precedence definition does not have dots, extensions do not match and
+     * nothing happens.
+     *
+     */
+    @Test
+    public void testMain_GroupLeaderSelector_Extension_changeIllegalExtSpecified()
+      {
+        String[] args = {db,  "select", "album", "/test/just2",  "group", "extension", "cr2,jpg"};
+        GroupNormalizer.main(args);
+        assertOutputContains("Found 1 groups",
+                             "Processing group:",
+                             "Modified 0 groups"
+                            );
+      }
+
+    /** these groupls have .jpg as leader; make them have .cr2
+     *
+     */
+    @Test
+    public void testMain_GroupLeaderSelector_Extension_change12()
+      {
+        String[] args = {db,  "select", "album", "/test/2006_09_06 - Test Targets/",  "group", "extension", ".cr2,.jpg"};
+        GroupNormalizer.main(args);
+        assertOutputContains("Found 12 groups",
+                             "Processing group:",
+                             "Modified 12 groups"
+                            );
+      }
+    /** put the groups back the way they were, so ready for next test.
+     *
+     */
+    @Test
+    public void testMain_GroupLeaderSelector_Extension_revert12()
+      {
+        String[] args = {db,  "select", "album", "/test/2006_09_06 - Test Targets/",  "group", "extension", ".jpg,.cr2"};
+        GroupNormalizer.main(args);
+        assertOutputContains("Found 12 groups",
+                             "Processing group:",
+                             "Modified 12 groups"
+                            );
       }
 
     // --- Select Action Tests ---
@@ -124,57 +219,94 @@ public class GroupNormalizerTest
     @Test
     public void testMain_Select_SizeMin()
       {
-        String[] args = {db, "select", "size", "min=10"};
+        String[] args = {tempDb, "select", "size", "min=10"};
         GroupNormalizer.main(args);
-        assertOutputContains("SELECT", "min=10");
+        assertOutputContains("found 0 groups");
       }
 
     @Test
-    public void testMain_Select_SizeMax()
+    public void testMain_Select_SizeMax100()
       {
-        String[] args = {db, "select", "size", "max=100"};
+        String[] args = {tempDb, "select", "album", "/test/2006_09_06 - Test Targets/", "size", "max=100"};
         GroupNormalizer.main(args);
-        assertOutputContains("SELECT", "max=100");
+        assertOutputContains("Found 12 groups", "list of selected groups");
+      }
+    @Test
+    public void testMain_Select_SizeMin3()
+      {
+        String[] args = {tempDb, "select", "size", "min=3"};
+        GroupNormalizer.main(args);
+        assertOutputContains("found 1633 groups","list of selected groups");
+      }
+    @Test
+    public void testMain_Select_SizeMin10()
+      {
+        String[] args = {tempDb, "select", "size", "min=5"};
+        GroupNormalizer.main(args);
+        assertOutputContains("found 35 groups","list of selected groups");
       }
 
     @Test
-    public void testMain_Select_SizeMinMax()
+    public void testMain_Select_SizeMinMax3_7()
       {
-        String[] args = {db, "select", "size", "min=10", "max=100"};
+        String[] args = {tempDb, "select", "size", "min=3", "max=7"};
         GroupNormalizer.main(args);
-        assertOutputContains("SELECT", "min=10", "max=100");
+        assertOutputContains("found 1633 groups","list of selected groups");
       }
 
+    @Test
+    public void testMain_Select_SizeMinMax3_4()
+    {
+      String[] args = {tempDb, "select", "size", "min=3", "max=4"};
+      GroupNormalizer.main(args);
+      assertOutputContains("found 1598 groups","list of selected groups");
+    }
+    @Test
+    public void testMain_Select_SizeMinMax3_3()
+      {
+        String[] args = {tempDb, "select", "size", "min=3", "max=3"};
+        GroupNormalizer.main(args);
+        assertOutputContains("found 864 groups","list of selected groups");
+      }
+    @Test
+    public void testMain_Select_SizeMinMax4_4()
+      {
+        String[] args = {tempDb, "select", "size", "min=4", "max=4"};
+        GroupNormalizer.main(args);
+        assertOutputContains("found 734 groups","list of selected groups");
+      }
     @Test
     public void testMain_Select_SizeMaxMin_OrderInvariant()
       {
-        String[] args = {db, "select", "size", "max=100", "min=10"};
+        String[] args = {tempDb, "select", "size", "max=4", "min=3"};
         GroupNormalizer.main(args);
-        assertOutputContains("SELECT", "min=10", "max=100");
+        assertOutputContains("found 1598 groups","list of selected groups");
       }
 
     @Test
     public void testMain_Select_Album()
       {
-        String[] args = {db, "select", "album", "/path/to/album"};
+        String[] args = {tempDb, "select", "album", "/test/2006_09_06 - Test Targets/",};
         GroupNormalizer.main(args);
-        assertOutputContains("SELECT", "subAlbum='/path/to/album'");
+        assertOutputContains("found 12 groups","list of selected groups");
       }
 
     @Test
     public void testMain_Select_SizeAndAlbum()
       {
-        String[] args = {db, "select", "size", "min=5", "max=50", "album", "/my/album"};
+        String[] args = {tempDb, "select", "size", "min=1", "max=2",
+                            "album", "/test/2006_09_06 - Test Targets/"};
         GroupNormalizer.main(args);
-        assertOutputContains("SELECT", "min=5", "max=50", "album='/my/album'");
+        assertOutputContains("found 12 groups","list of selected groups");
       }
 
     @Test
     public void testMain_Select_AlbumAndSize_OrderInvariant()
       {
-        String[] args = {db, "select", "album", "/my/album", "size", "min=5", "max=50"};
+        String[] args = {tempDb, "select", "album", "/test/2006_09_06 - Test Targets/",
+                        "size", "min=1", "max=2"};
         GroupNormalizer.main(args);
-        assertOutputContains("SELECT", "min=5", "max=50", "album='/my/album'");
+        assertOutputContains("found 12 groups","list of selected groups");
       }
 
     // --- TagSelector Tests ---

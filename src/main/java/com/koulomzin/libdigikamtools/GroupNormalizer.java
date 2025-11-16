@@ -1,7 +1,6 @@
 package com.koulomzin.libdigikamtools;
 
 import java.io.PrintStream;
-import java.nio.channels.IllegalSelectorException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -73,10 +72,25 @@ public class GroupNormalizer
      * Establishes a connection to the Digikam database.
      *
      * @param dbPath The path to the digikam database file e.g. digikam4.db.
-     */
+     *
+     * <p>The standard JDBC URL syntax for connecting to a local file with SQLite is just
+     * jdbc:sqlite:path/to/your/database.db.
+     * <p>The // syntax is typically used for server-based databases to specify a
+     * hostname (e.g., jdbc:mysql://hostname/db).
+     * <p>When the SQLite JDBC driver sees the non-standard URL
+     * jdbc:sqlite://C:/..., it doesn't know how to interpret it as a file path. Instead of throwing an error, it falls
+     * back to a default behavior: <em>it creates a new, temporary, anonymous database in memory</em>.This means that every
+     * single time you run a test:1.GroupNormalizer.main() is called.2.A new GroupNormalizer() is created.3.The
+     * constructor creates a brand new, empty, in-memory database that exists only for that single test run.4.Your test
+     * passes because it successfully modifies this temporary database.5.When the test finishes, the in-memory database
+     * is instantly discarded.The next time you run the test, the whole process repeats with another new, empty
+     * database. This is why the state is always reset.
+     *
+     * */
     public GroupNormalizer(String dbPath) throws SQLException
       {
-        String dbUrl = "jdbc:sqlite://" + dbPath;
+        String dbUrl = "jdbc:sqlite:" + dbPath;
+        output("Connecting to database: " + dbUrl);
         connection = DriverManager.getConnection(dbUrl);
       }
 
@@ -88,7 +102,7 @@ public class GroupNormalizer
         try
           {
             if (connection != null && !connection.isClosed())
-              {
+              { output("Closing DB connection");
                 connection.close();
             }
           } catch (SQLException e)
@@ -147,8 +161,7 @@ public class GroupNormalizer
         if (groupSelector != null)
           { String album = groupSelector.getSubAlbum();
             if (album != null && album != "")
-              {
-                groups = filterGroupsByAlbum(groups, album);
+              { groups = filterGroupsByAlbum(groups, album);
               }
             if (0 < groupSelector.getMinGroupSize() || groupSelector.getMaxGroupSize() < Integer.MAX_VALUE)
               { groups = filterGroupsBySize(groups,
@@ -159,7 +172,7 @@ public class GroupNormalizer
               { output("WARNING: No groups were found that match the selection criteria");
               }
          }
-        else output("Note: No selector was specified");
+        else output(String.format("Note: No selector was specified; %d groupls found.",groups.size()));
         return groups;
       }
 
@@ -233,15 +246,14 @@ public class GroupNormalizer
      * For now, byDate, bySize, byExtension are considered to be mutually exclusive.
      *
      * @param group
-     * @param parsedArguments
+     * @param selector
      * @return
      * @throws SQLException
      */
     private int getNewLeader(List<Integer> group,
-                             ArgumentParser parsedArguments)
+                             GroupLeaderSelector selector)
     throws SQLException, IllegalStateException
-      { GroupLeaderSelector selector = parsedArguments.getGroupLeaderSelector();
-        List<String> extensions = selector.getExtensionPrecedence();
+      { List<String> extensions = selector.getExtensionPrecedence();
         GroupLeaderSelector.MIN_MAX ageParam = selector.getByAge();
         GroupLeaderSelector.MIN_MAX sizeParam = selector.getBySize();
         int newLeader = -1;
@@ -256,9 +268,9 @@ public class GroupNormalizer
           {
             newLeader = getNewLeaderByFileSize(group, sizeParam);
           }
-        if (newLeader == -1)
-          { throw (new IllegalStateException("was not able to find a new leader"));
-          }
+//        if (newLeader == -1)
+//          { throw (new IllegalStateException("was not able to find a new leader"));
+//          }
         return newLeader;
       }
     /**
@@ -348,11 +360,9 @@ public class GroupNormalizer
             for (int imageId : group)
               { ImageInfo info = getImageInfo(imageId);
                 if (info != null)
-                  {
-                    if (info.size < extremeSize)
-                      {
-                        extremeSize = info.size;
-                      newLeader = imageId;
+                  { if (info.size > extremeSize)
+                      { extremeSize = info.size;
+                        newLeader = imageId;
                     }
                   }
               }
@@ -364,11 +374,10 @@ public class GroupNormalizer
 
     /**
      * Determines the new group leader based on file extension precedence.
-     * Corresponds to specification criterion 'c'.
-     *
      * @param group               A list of image IDs in the group.
      * @param extensionPrecedence A list of extensions in order of precedence.
-     * @return The ID of the new leader.
+     * @return The ID of the new leader.  If no member's extension is superior to the others
+     *         according to extension precedence, return -1
      */
     @SuppressWarnings ("unused")
     private int getNewLeaderByExtension(List<Integer> group,
@@ -376,24 +385,30 @@ public class GroupNormalizer
                                 throws SQLException
       { int newLeader      = -1;
         int bestPrecedence = Integer.MAX_VALUE;
-
-        for (int imageId : group)
-          { ImageInfo info = getImageInfo(imageId);
-            if (info != null)
-              { String extension  = getFileExtension(info.name);
-                int    precedence = extensionPrecedence.indexOf(extension.toLowerCase());
+        int precedence     = Integer.MAX_VALUE;
+        ImageInfo info = null;
+        int precedenceChange = 0;
+         for (int imageId : group)
+          { info = getImageInfo(imageId);
+             if (info != null)
+              { String extension  = getFileExtension(info.name).toLowerCase();
+                precedence = extensionPrecedence.indexOf(extension.toLowerCase());
                 if (precedence == -1)
-                  {
-                    // Assign a low precedence to extensions not in the user's list.
-                    precedence = Integer.MAX_VALUE - 1;
+                  {// Assign a low precedence to extensions not in the user's list.
+                    precedence = Integer.MAX_VALUE;
                   }
-
+                //precedence is defined as lower is better
                 if (precedence < bestPrecedence)
                   { bestPrecedence = precedence;
                     newLeader = imageId;
+                    precedenceChange++;
                   }
+                output(String.format("Precedence %d assigned to %d:%s",precedence,imageId,info.name));
               }
           }
+        int returnLeader = (precedenceChange > 1 ? newLeader : -1);
+        if (newLeader > -1)
+          output(String.format("New leader has precedence %d - %d:%s",bestPrecedence,newLeader,info.name));
         return newLeader;
       }
 
@@ -646,26 +661,28 @@ public class GroupNormalizer
      */
     void replaceLeaderOfAllGroups(Map<Integer, List<Integer>> groups,
                                   ArgumentParser parsedArgs)
-      {
+      { int modifiedGroups = 0;
+        GroupLeaderSelector selector = parsedArgs.getGroupLeaderSelector();
         for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
           { int oldLeader = group.getKey();
-            GroupLeaderSelector selector = parsedArgs.getGroupLeaderSelector();
-            output("Processing group " + groupToString(group));
+            output("Processing group: " + groupToString(group));
             try
-              { int newLeader = getNewLeader(group.getValue(), parsedArgs);
-                if (newLeader != oldLeader)
+              { int newLeader = getNewLeader(group.getValue(), selector);
+                if (newLeader >=0 && newLeader != oldLeader)
                   { group = updateGroupLeader(group, newLeader);
-                    output("resulting group " + groupToString(group) + " with new leader");
+                    output("Resulting group " + groupToString(group) + " with new leader");
+                    modifiedGroups++;
                   }
                 else
-                  { output("new leader would be same as old; do nothing.");
+                  { output("New leader should be same as old; do nothing.");
                   }
               } catch (SQLException e)
               {
-                System.err.println("Database group update failure: " + e.getMessage());
+                output("Database group update failure: " + e.getMessage());
                 System.exit(-1);
               }
           }//end of groups loop
+        output("Modified " + modifiedGroups + " groups");
       }
 
     /**
@@ -675,7 +692,6 @@ public class GroupNormalizer
     public static void main(String[] args)
       { if (isJUnitTest())
           output("Running in JUnit test mode");
-
         if (args.length < 2)
           { output("Usage: GroupNormalizer <db_path> <action> [qualifiers...]");
             return;
@@ -709,8 +725,21 @@ public class GroupNormalizer
             Map<Integer, List<Integer>> groups = normalizer.getSelectGroups(parsedArgs);
             output("Found " + groups.size() + " groups");
             if (groups.size() > 0)
+              if (parsedArgs.getGroupLeaderSelector() != null)
+                  { normalizer.replaceLeaderOfAllGroups(groups, parsedArgs);
+                  }
+              else
+                { output("\nList of selected groups");
+                  for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
+                  { output("Leader: "+group.getKey());
+                    for (int member : group.getValue())
+                      { output("        "+member);
+                      }
+                  }
+                }
+            else
               {
-                normalizer.replaceLeaderOfAllGroups(groups, parsedArgs);
+                output("No groups found");
               }
 
           } catch (IllegalArgumentException e)
@@ -723,6 +752,12 @@ public class GroupNormalizer
               {
                 System.err.println("Database connection failed: " + e.getMessage());
                 e.printStackTrace();
+              }
+          }
+        finally
+          {
+            if (normalizer != null)
+              { normalizer.disconnect();
               }
           }
       }
