@@ -1,14 +1,16 @@
 package com.koulomzin.libdigikamtools;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.BeforeClass;
-import org.junit.Test;
+// FIX 1: Import the correct JUnit 5 annotations
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 
-import static org.junit.Assert.assertTrue;
+// FIX 2: Ensure the standard Jupiter assertions are imported
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 
 /**
@@ -22,14 +24,15 @@ public class GroupNormalizerTest
     /**
      * setUpClass() forces the GroupNormalizer class to be loaded and its static
      * CONSOLE field to be initialized *before* any test stream redirection happens.
-     * A static method annotated with @BeforeClass is run by JUnit once, before any tests are run
-     * and before any classes with the Junit @Before annotation are loaded.  This assures that
+     * A static method annotated with @BeforeAll is run by JUnit once, before any tests are run
+     * and before any classes with the Junit @BeforeEach annotation are loaded.  This assures that
      * System.out is saved into CONSOLE before any tests run.
      * <p>
      * Class.forName() explicitly loads the GroupNormalizer class, which will trigger the
      * initialization of its CONSOLE field at the correct time.
      */
-    @BeforeClass
+    // FIX 3: Replaced @BeforeClass (JUnit 4) with @BeforeAll (JUnit 5)
+    @BeforeAll
     public static void setUpClass()
       {
         try
@@ -52,14 +55,16 @@ public class GroupNormalizerTest
     // This may be A GOOD THING for some tests!!  (see note in GroupNormalizer ctor).
     private final String                tempDb      = "//"+db;
 
-    @Before
+    // FIX 4: Replaced @Before (JUnit 4) with @BeforeEach (JUnit 5)
+    @BeforeEach
     public void setUpStreams()
       {
         System.setOut(new PrintStream(outContent));
         System.setErr(new PrintStream(outContent));
       }
 
-    @After
+    // FIX 5: Replaced @After (JUnit 4) with @AfterEach (JUnit 5)
+    @AfterEach
     public void restoreStreams()
       {
         System.setOut(originalOut);
@@ -69,12 +74,12 @@ public class GroupNormalizerTest
     private void assertOutputContains(String... substrings)
       {
         String output = outContent.toString().toLowerCase();
-        //System.out.println("output is: "+output);
         for (String substring : substrings)
-          {   //System.out.println("expected substring: "+substring);
+          {
             substring = substring.toLowerCase();
-            assertTrue("\nOutput \n[[" + output + "]]   was expeced to contain: \n[[" + substring + "]]\n",
-                       output.contains(substring));
+            // FIX 6: Swapped argument order for JUnit 5's assertTrue(boolean, "message")
+            assertTrue(output.contains(substring),
+                       "\nOutput \n[[" + output + "]]   was expected to contain: \n[[" + substring + "]]\n");
           }
       }
 
@@ -170,7 +175,7 @@ public class GroupNormalizerTest
                              "Processing group:",
                              "New leader should be same as old; do nothing.",
                              "Modified 0 groups"
-                             );
+                            );
       }
     /** If the extension precedence definition does not have dots, extensions do not match and
      * nothing happens.
@@ -256,11 +261,11 @@ public class GroupNormalizerTest
 
     @Test
     public void testMain_Select_SizeMinMax3_4()
-    {
-      String[] args = {tempDb, "select", "size", "min=3", "max=4"};
-      GroupNormalizer.main(args);
-      assertOutputContains("found 1598 groups","list of selected groups");
-    }
+      {
+        String[] args = {tempDb, "select", "size", "min=3", "max=4"};
+        GroupNormalizer.main(args);
+        assertOutputContains("found 1598 groups","list of selected groups");
+      }
     @Test
     public void testMain_Select_SizeMinMax3_3()
       {
@@ -295,7 +300,7 @@ public class GroupNormalizerTest
     public void testMain_Select_SizeAndAlbum()
       {
         String[] args = {tempDb, "select", "size", "min=1", "max=2",
-                            "album", "/test/2006_09_06 - Test Targets/"};
+        "album", "/test/2006_09_06 - Test Targets/"};
         GroupNormalizer.main(args);
         assertOutputContains("found 12 groups","list of selected groups");
       }
@@ -304,7 +309,7 @@ public class GroupNormalizerTest
     public void testMain_Select_AlbumAndSize_OrderInvariant()
       {
         String[] args = {tempDb, "select", "album", "/test/2006_09_06 - Test Targets/",
-                        "size", "min=1", "max=2"};
+        "size", "min=1", "max=2"};
         GroupNormalizer.main(args);
         assertOutputContains("found 12 groups","list of selected groups");
       }

@@ -3,13 +3,23 @@ plugins {
 }
 
 java {
-    sourceCompatibility JavaVersion.VERSION_11
-    targetCompatibility JavaVersion.VERSION_11
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
 }
 
 dependencies {
-    implementation libs.junit.junit
-    testImplementation libs.junit.jupiter
-    testImplementation 'junit:junit:4.13.2'
+    // Use the latest stable SQLite JDBC driver
     implementation 'org.xerial:sqlite-jdbc:3.45.1.0'
+
+    // Import the JUnit 5 BOM to manage dependency versions
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+
+    // Use the JUnit 5 Jupiter API for writing tests and the engine for running them
+    testImplementation 'org.junit.jupiter:junit-jupiter-api'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine'
+}
+
+// Tell Gradle to use the JUnit 5 platform to run tests
+test {
+    useJUnitPlatform()
 }
