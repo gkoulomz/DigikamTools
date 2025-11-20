@@ -1,5 +1,6 @@
 package com.koulomzin.libdigikamtools;
 
+
 abstract class Action
   {   enum Type
           { /**
@@ -19,7 +20,4 @@ abstract class Action
             /** signifies that we will be making all the labels of the group the same. */
             LABEL_SELECTOR
           }
-    protected Type type = null;
-    Type getType() { return Type.SELECT; }
-
   }

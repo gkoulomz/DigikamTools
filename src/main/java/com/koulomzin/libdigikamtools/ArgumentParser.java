@@ -91,36 +91,13 @@ import java.util.LinkedList;
 public class ArgumentParser
   {
     private final String              dbPath;
-    private       Action[]            actions;
+    //private       Action              action;
     private       GroupSelector       groupSelector;
     private       GroupLeaderSelector groupLeaderSelector;
-    private       AttributeSelector   tagSelector;
-    private       AttributeSelector   labelSelector;
+    private       Attribute           tagSelector;
+    private       Attribute           labelSelector;
 
-
-
-    /**
-     * Defines the Actions supported digkam tools library.
-     */
-    enum Action
-      { /**
-       * signifies that we are going to operate on a sub-set images in the db.
-       *         Specifically, we will restrict our attention to groups within a certain size range
-       *         or under a certain album in the album tree.
-       */
-      SELECT,
-        /**
-         * signifies that we will select a (new) group leader for a group
-         */
-        GROUP_LEADER_SELECTOR,
-        /**
-         * signifies that we will be making all the tags of the group the same.
-         */
-        TAG_SELECTOR,
-        /** signifies that we will be making all the labels of the group the same. */
-        LABEL_SELECTOR
-      }
-    private       Action              action;
+    private       Action.Type          action;
 
 /**
  * Parses command-line arguments to configure an action for the digikamTools library.
@@ -129,20 +106,20 @@ public class ArgumentParser
  */
     public ArgumentParser(String[] args)
       {
-        LinkedList<String> argll = new LinkedList<String>(Arrays.asList(args));
+        LinkedList<String> argll = new LinkedList<>(Arrays.asList(args));
 
-        System.out.println("args: "+argll.toString());
+        System.out.println("args: "+ argll);
 
-        if (argll == null || argll.size()<3)
+        if ( argll.size()<3)
           {
             throw new IllegalArgumentException("Usage: dbPath action [qualifier] [parameters...]");
           }
         dbPath = argll.pop();
 
-        if (argll.size()<=0)
+        if (argll.isEmpty())
           throw new IllegalArgumentException("Missing action");
 
-        while (argll.size()>0)
+        while (!argll.isEmpty())
           { action = parseAction(argll.pop());
             switch (action)
               { case SELECT:
@@ -171,16 +148,16 @@ public class ArgumentParser
 
           }
       }
-    private Action parseAction(String actionStr)
+    private Action.Type parseAction(String actionStr)
       {
         if (actionStr.startsWith("sel"))
-          return Action.SELECT;
+          return Action.Type.SELECT;
         if (actionStr.startsWith("gro"))
-          return Action.GROUP_LEADER_SELECTOR;
+          return Action.Type.GROUP_LEADER_SELECTOR;
         if (actionStr.startsWith("tag"))
-          return Action.TAG_SELECTOR;
+          return Action.Type.TAG_SELECTOR;
         if (actionStr.startsWith("lab"))
-          return Action.LABEL_SELECTOR;
+          return Action.Type.LABEL_SELECTOR;
         throw new IllegalArgumentException("Invalid action: " + actionStr);
       }
 
@@ -197,13 +174,13 @@ public class ArgumentParser
         Integer min         = null;
         Integer max         = null;
         String  album       = null;
-        String  currentItem = null;
+        String  currentItem;
         //on entry, interator sitting on qualifier == select
         //the loop will overshoot, so will have to restore the LL
         currentItem = argll.pop();
         while ( currentItem.startsWith("siz") || currentItem.startsWith("alb"))
         { // loop initialization puts us on the first qualifier, size or album
-          if (currentItem.startsWith("siz") && argll.size()>0) // size qualifier has 1 or 2
+          if (currentItem.startsWith("siz") && !argll.isEmpty()) // size qualifier has 1 or 2
             { // process one or two size parameters.
               int argCount = 0;
               currentItem = argll.pop();
@@ -223,7 +200,7 @@ public class ArgumentParser
                   throw new IllegalArgumentException("expecting either min or max in size parameter: "+parts[0]);
                 argCount++;
 
-               if (argll.size() >0)
+               if (!argll.isEmpty())
                   currentItem = argll.pop(); //this is where we overshoot
                 else
                   break;
@@ -231,18 +208,18 @@ public class ArgumentParser
               if (argCount <1)
                 throw new IllegalArgumentException("Invalid number of size parameters");
             }
-          if (currentItem.startsWith("alb") && argll.size()>0)
+          if (currentItem.startsWith("alb"))
               { // process an album path parameter
-                if (argll.size()>0)
-                { album = argll.pop();
-                }
+                if (!argll.isEmpty())
+                  { album = argll.pop();
+                  }
                 else
-                { throw new IllegalArgumentException("Missing album path parameter");
-                }
+                  { throw new IllegalArgumentException("Missing album path parameter");
+                  }
               }
-          if (argll.size()<=0)
+          if (argll.isEmpty())
             break;
-              ;
+
           currentItem = argll.pop();
         }//end of parse select loop
         groupSelector = new GroupSelector(min, max,album); // save what we found
@@ -251,11 +228,11 @@ public class ArgumentParser
     private void parseGroupLeaderSelector(LinkedList<String> argll)
       {
         this.groupLeaderSelector = new GroupLeaderSelector();
-        if (argll.size()<=0)
+        if (argll.isEmpty())
           throw new IllegalArgumentException("Missing qualifier for groupLeaderSelector");
         String qualifier = argll.pop();
 
-        if (argll.size()<=0)
+        if (argll.isEmpty())
           throw new IllegalArgumentException("Missing parameter for " + qualifier);
         String parameter = argll.pop();
 
@@ -297,31 +274,26 @@ public class ArgumentParser
         {
           throw new IllegalArgumentException("Invalid qualifier for groupLeaderSelector: " + qualifier);
         }
-        return;
       }
 
-    private AttributeSelector parseAttributeSelector(LinkedList<String> argll)
+    private Attribute parseAttributeSelector(LinkedList<String> argll)
       {
-        if (argll.size()<=0)
+        if (argll.isEmpty())
           throw new IllegalArgumentException("Missing qualifier for attribute selector");
         String            qualifier         = argll.pop();
-        AttributeSelector attributeSelector = new AttributeSelector();
+        Attribute  attributeSelector;
 
         if (qualifier.startsWith("lea"))
-        {
-          attributeSelector.setAttribute(Attribute.LEADER);
+        { attributeSelector= Attribute.LEADER;
         }
         else if (qualifier.startsWith("int"))
-        {
-          attributeSelector.setAttribute(Attribute.INTERSECTION);
+        { attributeSelector=Attribute.INTERSECTION;
         }
         else if (qualifier.startsWith("uni"))
-        {
-          attributeSelector.setAttribute(Attribute.UNION);
+        { attributeSelector=Attribute.UNION;
         }
         else
-        {
-          throw new IllegalArgumentException("Invalid qualifier for attribute selector: " + qualifier);
+        { throw new IllegalArgumentException("Invalid qualifier for attribute selector: " + qualifier);
         }
         return attributeSelector;
       }
@@ -333,7 +305,7 @@ public class ArgumentParser
         return dbPath;
       }
 
-    Action getAction()
+    Action.Type getAction()
       {
         return action;
       }
@@ -348,12 +320,11 @@ public class ArgumentParser
         return groupLeaderSelector;
       }
 
-    AttributeSelector getTagSelector()
-      {
-        return tagSelector;
+    Attribute getTagSelector()
+      { return tagSelector;
       }
 
-    AttributeSelector getLabelSelector()
+    Attribute getLabelSelector()
       {
         return labelSelector;
       }

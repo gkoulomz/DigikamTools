@@ -18,9 +18,8 @@ public class GroupLeaderSelector
     private MIN_MAX      bySize              = null;
     private List<String> extensionPrecedence = null;
     private boolean      swap                = false;
-    private String  extensions   = null;    // Getters
 
-    public MIN_MAX getByAge() { return byAge; }
+  public MIN_MAX getByAge() { return byAge; }
     public MIN_MAX getBySize() { return bySize; }
 
 
@@ -63,7 +62,7 @@ public class GroupLeaderSelector
     public void setExtensionPrecedence(String extensions)
       { byAge = bySize = null;
         swap = false;
-        this.extensions = extensions;
+        // Getters
         this.extensionPrecedence = Arrays.asList(extensions.split(","));
       }
   /**
@@ -76,7 +75,7 @@ public class GroupLeaderSelector
    */
   @SuppressWarnings("unused")
   public void setSwap(boolean swap)
-    { if (swap == true)
+    { if (swap)
       { byAge = null;
         bySize = null;
         extensionPrecedence = null;

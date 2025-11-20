@@ -1,18 +1,5 @@
 package com.koulomzin.libdigikamtools;
 
-class AttributeSelector
+ record AttributeSelector(Attribute attribute)
   {
-    private Attribute attribute;
-
-    public void setAttribute(Attribute attribute)
-      {
-        this.attribute = attribute;
-      }
-
-    public Attribute getAttribute()
-      {
-        return attribute;
-      }
-
-    public String toString() {return attribute.name();}
   }
