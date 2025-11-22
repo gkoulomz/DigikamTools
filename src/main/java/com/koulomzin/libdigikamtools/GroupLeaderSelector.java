@@ -6,9 +6,9 @@ import java.util.List;
 /**
  * A data class to hold the criteria for choosing a new group leader.
  * For the moment, the various possibilities should be considered mutually exclusive.
- * If more than one of byAge, bySize, byExtension, swap are set, the quietly
+ * If more than one of byAge, bySize, byExtension, swap are set, they quietly
  * replace any prior criteria.
- * However, it might be reasonable to allow byAge, bySiee, an byExtension, if one sets
+ * However, it might be reasonable to allow byAge, bySize, and byExtension, if one sets
  * a precedence (e.g. byAge within bySize, etc.)
  */
 

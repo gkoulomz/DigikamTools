@@ -3,6 +3,8 @@ package com.koulomzin.libdigikamtools;
 import java.util.Arrays;
 import java.util.LinkedList;
 
+import static com.koulomzin.libdigikamtools.GroupSelector.*;
+
 /**
  * Parses command-line arguments to configure an action for the digikamTools library.
  * <p>
@@ -17,29 +19,61 @@ import java.util.LinkedList;
  *         <b>{@code action}</b>: A required keyword defining the main operation. It can be one of:
  *         <ul>
  *             <li>
- *                 <b>{@code select}</b>: Has one or both of the following qualifiers:
+ *                 <b>{@code select}</b>: Select allows the user to limit the scope of goups to consider.
+ *                 Has one or both of the following qualifiers:
  *                 <ul>
- *                     <li>{@code size}: Has 1 or 2 parameters of the form {@code min=xxx} or
+ *                     <li>{@code size}: Allows the user to select only groups whose size is in the
+ *                     specified range. The range is specified
+ *                     by 1 or 2 parameters of the form {@code min=xxx} or
  *                     {@code max=yyy}.
- *                         If unspecified, {@code min} defaults to 0 and {@code max} defaults to
- *                         {@code Integer.MAX_VALUE}.</li>
+ *                         If omitted, {@code min} defaults to <code>0</code>> and {@code max} defaults to
+ *                         {@code Integer.MAX_VALUE}. This q
+ *                         </li>
  *                     <li>{@code album}: Has a single string parameter which is a path to a
- *                     directory.</li>
+ *                     album (directory). Only groups which contain images in and below this point in the
+ *                     tree will be considered..</li>
  *                 </ul>
  *             </li>
+ *
+ *
  *             <li>
  *                 <b>{@code groupLeaderSelector}</b>: Has one of the following qualifiers:
  *                 <ul>
- *                     <li>{@code age}: With parameter {@code oldest} or {@code newest}.</li>
- *                     <li>{@code size}: With parameter {@code largest} or {@code smallest}.</li>
- *                     <li>{@code extension}: With a single string parameter containing a
- *                     comma-separated list of file extensions.</li>
- *                 </ul>
- *             </li>
- *             <li><b>{@code tagSelector}</b>: Has one of three qualifiers: {@code leader},
- *             {@code intersection}, or {@code union}.</li>
- *             <li><b>{@code labelSelector}</b>: Has one of three qualifiers: {@code leader},
- *             {@code intersection}, or {@code union}.</li>
+ *                     <li>{@code age}:  Signifies that the group leader will be selected according to the
+ *                     age of the image file.  Age must have one of the following two parameter:
+ *                     <ul>
+ *                        <li>{@code oldest}  The oldest image will be made the leader.  If more than one
+ *                              image have the same date, any one of them could be selected.</li>
+ *                        <li>{@code newest}.  The youngest image will be made the leader.  If more than one
+ *                   image have the same date, any one of them could be selected.</li>
+ *                    </ul>
+ *                    In the case of several files with the same oldest/newest age, any one of them may be selected.
+ *            </li>
+ *            <li>{@code size}: Indicates that the leader will be chose according to the size of the
+ *            image file.  The parameter requires either one of the following parameters:
+ *            <ul>
+ *                <li>{@code largest}: Indicates the the largest file will be chose as leader.  Ties are
+ *                resolved arbitrarily.</li>
+ *                <li>{@code smallest}: Indicates the the smallest file will be chose as leader.  Ties are</li>
+ *                </ul>
+ *            <li>{@code extension}: Indicates a file extension precedence for choosing the leader.
+ *                      It requires a single string parameter containing a
+ *                     comma-separated list of file extensions which defines the precedence.  Files having an extension which is earlier in the list
+ *                     are preferred over those having an extension which is enumerated further to the right in the list. </li>
+ *            </ul>
+ *             <li><b>{@code tagSelector} NYI </b>: Indicates how to homogenize the tags of a group.
+ *             Has one of three qualifiers:
+ *             <ul>
+ *               <li>{@code leader}: the tags of the leader will replace the tags of all the members.</li>
+ *               <li>{@code intersection}: All members including the leader get only those tags which are
+ *               common to all of them.</li>
+ *               <lo>{@code union}: All members (including the leader) get every tag that any of them have.</li>
+ *             </ul>
+ *             <li><b>{@code labelSelector} NYI</b>: Has one of three qualifiers:
+ *             <ul> <li>{@code leader}</li>,
+ *             <li>{@code intersection} </li>,
+ *             <li>{@code union}.</li>
+ *             </ul>
  *         </ul>
  *     </li>
  * </ul>
@@ -120,12 +154,14 @@ public class ArgumentParser
           throw new IllegalArgumentException("Missing action");
 
         while (!argll.isEmpty())
-          { action = parseAction(argll.pop());
+          { System.out.println("argll: "+ argll);
+            action = parseAction(argll.pop());
             switch (action)
-              { case SELECT:
-                  if (groupSelector != null)
-                    throw new IllegalArgumentException("Multiple select expressions not allowed");
-                  parseSelect(argll);
+              {
+                case SELECT:
+//                  if (groupSelector != null)
+//                    throw new IllegalArgumentException("Multiple select expressions not allowed");
+                  parseSelectArgs(argll);
                   break;
                 case GROUP_LEADER_SELECTOR:
                   if (groupLeaderSelector != null)
@@ -162,54 +198,68 @@ public class ArgumentParser
       }
 
     /**
-     * parse select expression.
-     * Contract: on entry to this method, iterator cursor is pointing at "select".
-     * on exit from this method, iterator is positioned on the first element after
-     * the select expression.
+     * parse select expression arguments
+     * Contract: on entry to this method, first item on the list is a qualifier, e.g. size or album
+     * on exit from this method, first item on list is the one immediately after
+     * the select expression, if there is one; if there is not the list is empty.
      *
      * @param argll Iterator into the command-line arguments.
      */
-    private void parseSelect(LinkedList<String> argll)
+    private void parseSelectArgs(LinkedList<String> argll)
       {
-        Integer min         = null;
-        Integer max         = null;
+        RangeInt minMax  = defaultSizeRange;
+        int      minimum = 0;
+        int      maximum = Integer.MAX_VALUE;
+
         String  album       = null;
         String  currentItem;
-        //on entry, interator sitting on qualifier == select
-        //the loop will overshoot, so will have to restore the LL
         currentItem = argll.pop();
-        while ( currentItem.startsWith("siz") || currentItem.startsWith("alb"))
+        if (currentItem == null)
+          throw new IllegalArgumentException("Did not find any qualifiers for 'select' clause");
+        while (currentItem.startsWith("siz") || currentItem.startsWith("alb"))
         { // loop initialization puts us on the first qualifier, size or album
           if (currentItem.startsWith("siz") && !argll.isEmpty()) // size qualifier has 1 or 2
             { // process one or two size parameters.
+              // this is the only place where we don't know in advance how many arguments we have,
+              // and we must read ahead until hit a non-size parameter. Then we will have to push
+              // back the non-size parameter so the next parsing routine can deal with it.
+              currentItem = null; // consumed
               int argCount = 0;
               currentItem = argll.pop();
               while (currentItem.contains("="))
               { if (argCount > 2)
                   throw new IllegalArgumentException("Invalid number of size parameters");
                 String[] parts = currentItem.split("=");
+                currentItem = null; //consumed
                 if (parts.length != 2)
                   throw new IllegalArgumentException("Invalid size parameter");
                 int value = Integer.parseInt(parts[1]);
                 if (parts[0].startsWith("min"))
-                  min = value;
+                  minimum = value;
                 else
                 if (parts[0].startsWith("max"))
-                  max = value;
+                  maximum = value;
                 else
                   throw new IllegalArgumentException("expecting either min or max in size parameter: "+parts[0]);
                 argCount++;
-
-               if (!argll.isEmpty())
-                  currentItem = argll.pop(); //this is where we overshoot
-                else
-                  break;
-              } // end of look for arguments loop;
+               if (argll.isEmpty())
+                 break;
+                //look for another min/max term.
+                currentItem = argll.pop(); //this is where we might overshoot
+              } // end of look for xxx=nnn loop
+              minMax = new RangeInt(minimum, maximum);
               if (argCount <1)
                 throw new IllegalArgumentException("Invalid number of size parameters");
-            }
+              if (currentItem != null) //push back current item it isnt part of size/album syntax
+                { System.out.println("pushing back "+currentItem);
+                  argll.push(currentItem);
+                }
+              //else {throw new IllegalArgumentException("tried to push null currentItem");}
+            } // end of size processing
+          else
           if (currentItem.startsWith("alb"))
               { // process an album path parameter
+                currentItem = null;//consumed
                 if (!argll.isEmpty())
                   { album = argll.pop();
                   }
@@ -219,10 +269,17 @@ public class ArgumentParser
               }
           if (argll.isEmpty())
             break;
-
-          currentItem = argll.pop();
         }//end of parse select loop
-        groupSelector = new GroupSelector(min, max,album); // save what we found
+
+        if (currentItem != null)
+          { System.out.println("pushing back "+currentItem);
+            argll.push(currentItem);// push unused item back on LL
+          }
+        else
+          { currentItem = argll.pop();
+          }
+       //else {throw new RuntimeException("tried to push null currentItem");}
+        groupSelector = new GroupSelector(minMax,album); // save what we found
        }
 
     private void parseGroupLeaderSelector(LinkedList<String> argll)
