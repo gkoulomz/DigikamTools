@@ -49,16 +49,16 @@ public class GroupNormalizerTest
             e.printStackTrace();
           }
       }
-    private final ByteArrayOutputStream outContent  = new ByteArrayOutputStream();
-    private final PrintStream           originalOut = System.out;
-    private final PrintStream           originalErr = System.err;
-    //noinspection SpellCheckingInspection
     private final String db     =  "//c:/users/george/documents/photolocal/DigikamDB/digikam4.db";
     //using the tempDb ctor causes a fresh, temporary db file to be created, and discarded when done.
     // This may be A GOOD THING for some tests!!  (see note in GroupNormalizer ctor).
     private final String testDb = "c:/users/george/documents/photolocal/DigikamTEST/digikam4.db";
 
-    // FIX 4: Replaced @Before (JUnit 4) with @BeforeEach (JUnit 5)
+
+    private final ByteArrayOutputStream outContent  = new ByteArrayOutputStream();
+    private final PrintStream           originalOut = System.out;
+    private final PrintStream           originalErr = System.err;
+    //noinspection SpellCheckingInspection
     @BeforeEach
     public void setUpStreams()
       {

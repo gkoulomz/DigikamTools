@@ -237,7 +237,7 @@ enum Keyword {
     }
     return null;
   }
-  public boolean matches(String first) {}
+  public boolean matches(String first) {return false;}
 }
 record Token(Keyword keyword, String value) {}
 
