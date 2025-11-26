@@ -1,137 +1,21 @@
 package com.koulomzin.libdigikamtools;
 
 import java.io.PrintStream;
-import java.util.Arrays;
-import java.util.LinkedList;
 
 public class RecursiveParser
-  { Command cmd = null;
+  { ParsedArguments parsedArgs = null;
 
-    Command parse(String[] args) { return cmd = new Command(args) ;}
-    enum Keyword
-      {
-        SELECT(           "select",       "sel"),
-        LEADER_SELECTED_BY(   "leaderelectedby", "lea"), // extension, age, size
-        TAGS_UNIFIED_BY(   "tagsunifiedby", "tag"),//leader, intersection, union
-        LABELS_UNIFIED_BY("labelsunifiedby","lab"),//leader, intersection, union
-        SIZE(       "size",         "siz"),
-        MIN(        "minimum",      "min"),
-        MAX(        "maximum",      "max"),
-        OLDEST(     "oldest",       "old"),
-        SMALLEST(   "smallest",     "sma"),
-        LARGEST(    "largest",      "lar"),
-        NEWEST(     "newest",       "new"),
-        COUNT(      "count",        "cou"),
-        AGE(        "age",          "age"),
-        EXTENSION(  "extension",    "ext"),
-        LEADER_TAGS("leadertags",   "lea"),
-        INTERSECTION("intersection","int"),
-        UNION(       "union",        "uni"),
-        ALBUM(      "album",          "alb"),
-        NONE(       "none",           "non")
-        ;
-        boolean matches(String value)
-          { if (value == null || value.isEmpty())
-              throw new IllegalArgumentException("expected "+keywordText+"  is null or empty");
-            String lcValue = value.toLowerCase();
-            return (lcValue.startsWith(uniquePrefix));
-          }
-        private final String keywordText, uniquePrefix;
-        Keyword(String keywordText,String uniquePrefix)
-          { this.keywordText = keywordText;
-            this.uniquePrefix = uniquePrefix;
-          }
+    public ParsedArguments parse(String[] args)
+      { return parsedArgs = new ParsedArguments(this, args) ;}
+
+    public RecursiveParser(String [] args)
+      { parse(args);
       }
 
-
-    /**
-     * Encapsulates the argument list.
-     * Provides operations on the arglist used during parsing.
-     */
-    static class Argll
-      { private final LinkedList<String> argList;
-        private final LinkedList<String> consumed = new LinkedList<>();
-        Argll(String[] args)
-          {this.argList =  new LinkedList<>(Arrays.asList(args));
-          }
-        String getFirst()
-          { if (!argList.isEmpty())
-              return argList.getFirst();
-            else
-              return null;
-           }
-        Argll require(Keyword keyword)
-          { if (argList.isEmpty())
-            { System.err.println(this);
-              throw new IllegalArgumentException("Expecting " + keyword + " but arg list is empty");
-            }
-            if (!keyword.matches(argList.getFirst()))
-              { System.err.println(this);
-                throw new IllegalArgumentException("Expecting "+keyword.keywordText+" but got '" + argList.getFirst() + "'");
-              }
-            return this;
-          }
-        boolean matchesFirst(Keyword keyword)
-          { if (argList.isEmpty()) return false;
-            return keyword.matches(argList.getFirst());
-          }
-        Argll require(int n)
-          { if (argList.size() < n)
-              throw new IllegalArgumentException("Argll does not contain the required "+n+" items");
-            return this;
-          }
-        Argll require(int n, String msg)
-          { if (argList.size() < n)
-              throw new IllegalArgumentException("Argll does not contain the required "+n+" items: "+msg);
-            return this;
-
-          }
-        String consume()
-          { String token;
-            require(1);
-            consumed.add(token= argList.removeFirst());
-            return token;
-          }
-        boolean isEmpty() {return argList.isEmpty();}
-        boolean isNotEmpty() {return !argList.isEmpty();}
-
-        public String toString()
-          {return "<"+consumed + ">^<" + argList +">";
-
-
-          }
-      }
+    public RecursiveParser()
+      {}
 
     Argll argll;
-     class Command
-      { private  String[] args = null;
-        private  SelectClause selectClause = null;
-        private  ActionClause actionClause = null;
-
-        private  String dbPath = null;
-
-        Command(String[] args)
-          { this.args = args;
-            argll =  new Argll(args);
-            dbPath = argll.consume();
-
-            if (argll.matchesFirst(Keyword.SELECT))
-              selectClause = new SelectClause();
-            actionClause = new ActionClause();
-
-          }
-        SelectClause getSelectClause() { return selectClause; }
-        ActionClause getActionClause() { return actionClause; }
-        String getDbPath() { return dbPath; }
-
-        public String toString() {return "Command: "+ Arrays.toString(args) +" evaluates to:\n"
-                                           +"Command:[dbPath='"+dbPath+"'"
-                                           +",  ["+selectClause
-                                           +"] , ["+actionClause
-                                           +"]]";
-                                  }
-      }
-
 
 
     class ActionClause
@@ -139,8 +23,32 @@ public class RecursiveParser
         private LeaderSelectedByClause  leaderSelectedClause  = null;
         private UnifiedByClause         tagsUnifiedByClause   = null;
         private UnifiedByClause         labelsSelecedByClause = null;
-        private NoneClause              noneClause = null;
-        private CountClause              countClause = null;
+        public Keyword[] getActions()
+          {
+            return actions;
+          }
+        public LeaderSelectedByClause getLeaderSelectedClause()
+          {
+            return leaderSelectedClause;
+          }
+        public UnifiedByClause getTagsUnifiedByClause()
+          {
+            return tagsUnifiedByClause;
+          }
+        public UnifiedByClause getLabelsSelecedByClause()
+          {
+            return labelsSelecedByClause;
+          }
+        public NoneClause getNoneClause()
+          {
+            return noneClause;
+          }
+        public CountClause getCountClause()
+          {
+            return countClause;
+          }
+        private NoneClause  noneClause  = null;
+        private CountClause countClause = null;
         /**
          * Dispatches among the possible actions clauses. consumes nothing on its own behalf
          */
@@ -219,7 +127,16 @@ public class RecursiveParser
           }
       }
     class ByAgeClause
-      { private final Keyword keyword=Keyword.AGE;
+      {
+        public Keyword getKeyword()
+          {
+            return keyword;
+          }
+        public Keyword getByAge()
+          {
+            return byAge;
+          }
+        private final Keyword keyword =Keyword.AGE;
         private final Keyword byAge;
         public ByAgeClause()
           { String[] parts = argll.require(Keyword.AGE).consume().split("=");
@@ -239,6 +156,14 @@ public class RecursiveParser
       }
     class BySizeClause
       { private final Keyword keyword=Keyword.SIZE;
+        public Keyword getBySize()
+          {
+            return bySize;
+          }
+        public Keyword getKeyword()
+          {
+            return keyword;
+          }
         private final Keyword bySize ;
         public BySizeClause()
           { String[] parts = argll.require(Keyword.SIZE).consume().split("=");
@@ -256,7 +181,11 @@ public class RecursiveParser
           { return keyword.keywordText  +"="+bySize.keywordText; }
       }
     class ByExtClause
-      { private final Keyword keyword=Keyword.EXTENSION;
+      { final Keyword keyword=Keyword.EXTENSION;
+        public String getExtensions()
+          {
+            return extensions;
+          }
         private final String extensions;
         public ByExtClause()
           { String[] parts = argll.require(keyword).consume().split("=");
@@ -269,6 +198,14 @@ public class RecursiveParser
     class UnifiedByClause
       { private final  Keyword keyword;
         private final Keyword unifiedBy ;
+        public Keyword getUnifiedBy()
+          {
+            return unifiedBy;
+          }
+        public Keyword getKeyword()
+          {
+            return keyword;
+          }
         public UnifiedByClause(Keyword keyword)
           { this.keyword = keyword;
             argll.require(keyword).consume();
@@ -294,10 +231,18 @@ public class RecursiveParser
 
       }
 
-    class SelectClause
+    public class SelectClause
       { final Keyword keyword = Keyword.SELECT;
         private SizeClause  sizeClause = null;
-        private AlbumClause albumClause = null;
+        public SizeClause getSizeClause()
+          {
+            return sizeClause;
+          }
+        public AlbumClause getAlbumClause()
+          {
+            return albumClause;
+          }
+        private AlbumClause albumClause = new AlbumClause("");
 
         public String toString()
           { return keyword.keywordText+": ["+sizeClause+" , "+albumClause+"]";}
@@ -305,7 +250,7 @@ public class RecursiveParser
          * on entry, "select" is first in argll.  following it can be 'size' or 'album'.
          * consumes 'select' and 'size' or 'album'
          */
-        SelectClause()
+        public SelectClause()
           { argll.require(Keyword.SELECT).consume();//validate keyword & consume it
             argll.require(1); //Must have at least one of Size or Album
             if (argll.matchesFirst(Keyword.SIZE))//
@@ -313,8 +258,7 @@ public class RecursiveParser
             if (argll.matchesFirst(Keyword.ALBUM))
               {albumClause = new AlbumClause();}
             if (argll.matchesFirst(Keyword.SIZE))
-              {
-                if (sizeClause != null)
+              { if (sizeClause != null)
                   throw new IllegalArgumentException("only one size clause is allowed");
                 sizeClause = new SizeClause();
               }
@@ -322,18 +266,22 @@ public class RecursiveParser
       }
 
     class AlbumClause
-      { String path=null;
-        final Keyword keyword = Keyword.ALBUM;
+      { private  String  path = "";
+        private  Keyword keyword = Keyword.ALBUM;
+        public String getPath() { return path;}
+        public Keyword getKeyword() { return keyword;}
         AlbumClause()
           { argll.require(Keyword.ALBUM).consume();
             path = argll.consume();
           }
+        AlbumClause(String s)    {path = s;}
         public String toString()
           { return keyword.keywordText+": ["+path+"] ";}
       }
     class SizeClause
       { int min = 0;
         int max = Integer.MAX_VALUE;
+        RangeInt range = new RangeInt(min,max);
         /** Expects 'size' to be first in argll. can be followed by min=nnn or max=nnn in any order.
          *
          */
@@ -355,8 +303,11 @@ public class RecursiveParser
               { String[] parts = argll.consume().split("=");
                 min=Integer.parseInt(parts[1]);
               }
+            range = new RangeInt(min,max);
           }
         final Keyword keyword = Keyword.SIZE;
+
+        public RangeInt getRangeInt() {return range;}
 
         public String toString() {return String.format("%s: [min=%d,max=%d]",
                                         keyword.keywordText,min,max);}
@@ -369,7 +320,7 @@ public class RecursiveParser
 
 
    public void main(String[] args)
-      { Command cmd = new Command(args);
+      { ParsedArguments cmd = new ParsedArguments(this, args);
         CONSOLE.println(cmd.toString());
       }
 

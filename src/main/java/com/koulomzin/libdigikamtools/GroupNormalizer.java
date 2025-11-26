@@ -19,9 +19,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import static com.koulomzin.libdigikamtools.GroupLeaderSelector.MIN_MAX;
-import static com.koulomzin.libdigikamtools.GroupSelector.RangeInt;
-import static com.koulomzin.libdigikamtools.GroupSelector.defaultSizeRange;
+import static com.koulomzin.libdigikamtools.RangeInt.defaultSizeRange;
 
 /**
  * This class provides methods to normalize groups of images in a Digikam database.
@@ -165,25 +163,30 @@ public class GroupNormalizer
      * @throws SQLException If there is a database error.
      */
     @SuppressWarnings ("unused")
-    public Map<Integer, List<Integer>> getSelectGroups(ArgumentParser parsedArgs) throws SQLException
+    public Map<Integer, List<Integer>> getSelectGroups(ParsedArguments parsedArgs) throws SQLException
       { //Note: the approach here is a  bit brute force, getting all the groups, then winnowing them down.
         //It is probably possible to do at least some of this in the query.
-        Map<Integer, List<Integer>> groups = getAllGroups();
-        GroupSelector groupSelector = parsedArgs.getGroupSelector();
-        if (groupSelector != null)
-          { String album = groupSelector.getSubAlbum();
-            if (album != null && !album.isEmpty())
-              { groups = filterGroupsByAlbum(groups, album);
-              }
-            if (groupSelector.getGroupSizeRange() != defaultSizeRange)
-            //if (0 < groupSelector.getMinGroupSize() || groupSelector.getMaxGroupSize() < Integer.MAX_VALUE)
-              { groups = filterGroupsBySize(groups, groupSelector.getGroupSizeRange());
-              }
-            if (groups.isEmpty())
+        //RecursiveParser.SelectClause selectClause = parsedArgs.parsedArgs.getSelectClause();
+        //RecursiveParser.SizeClause   sizeClause   = selectClause.getSizeClause();
+
+        //RangeInt sizeRange = new RangeInt(sizeClause.min,sizeClause.max);
+        //GroupSelector groupSelector = new GroupSelector(sizeRange,subAlbum);
+
+        Map<Integer, List<Integer>> groups    = getAllGroups();
+        String                      album     = parsedArgs.getAlbum();
+        RangeInt                    sizeRange = parsedArgs.getSizeRange();
+
+        if (album != null && album.length() > 0)
+          { groups = filterGroupsByAlbum(groups, album);
+          }
+        if (defaultSizeRange != sizeRange)
+          { groups = filterGroupsBySize(groups, sizeRange);//todo: make one routine to filter by album & size?
+          }
+        if (groups.isEmpty())
               { output("WARNING: No groups were found that match the selection criteria");
               }
-         }
-        else output(String.format("Note: No selector was specified; %d groupls found.",groups.size()));
+        else
+          output(String.format("%d groupls matching criteria found.",groups.size()));
         return groups;
       }
 
@@ -346,27 +349,29 @@ public class GroupNormalizer
      * For now, byDate, bySize, byExtension are considered to be mutually exclusive.
      *
      * @param group A list of image IDs in the group from which a (new) leader is to be selected.
-     * @param selector Criteria for selecting the new leader.
+     * @param parsedArguments Criteria for selecting the new leader.
      * @return The ID of the new leader; -1 if unable to find one.
      * @throws SQLException If there is a database error.
      */
     protected int getNewLeader(List<Integer> group,
-                             GroupLeaderSelector selector)
+                              ParsedArguments parsedArguments)
     throws SQLException, IllegalStateException
-      { List<String> extensions = selector.getExtensionPrecedence();
-        MIN_MAX ageParam = selector.getByAge();
-        MIN_MAX sizeParam = selector.getBySize();
-
-        int newLeader = -1;
-        if (extensions != null)
-          { newLeader = getNewLeaderByExtension(group,extensions);
-          }
-        else if (ageParam != null)
-          { newLeader = getNewLeaderByDate(group, ageParam);
-          }
-        else if (sizeParam != null)
-          { newLeader = getNewLeaderByFileSize(group, sizeParam);
-          }
+      {
+        Keyword leaderSelectKeyword = parsedArguments.getLeaderSelector();
+        int     newLeader = -1;
+        switch (leaderSelectKeyword)
+          { case OLDEST, NEWEST:
+              newLeader = getNewLeaderByDate(group, leaderSelectKeyword);
+              break;
+            case LARGEST, SMALLEST:
+              newLeader = getNewLeaderByFileSize(group, leaderSelectKeyword);
+              break;
+            case EXTENSION:
+              String extensions = "";
+              extensions = parsedArguments.getAlbum();
+              List<String> extList = Arrays.asList(extensions.split(","));
+              newLeader = getNewLeaderByExtension(group,extList);
+        }
         return newLeader;
       }
     /**
@@ -374,19 +379,18 @@ public class GroupNormalizer
      * Corresponds to specification criterion 'a'.
      *
      * @param group  A list of image IDs in the group.
-     * @param newest_oldest GroupLeaderSelector.MIN_MAX.MIN means newest (minimum age).
-     *                      while MAX means oldest (maxiumum age).
+     * @param keyword Indicates whether to select NEWEST or OLDEST file as Leader.
      * @return The ID of the new leader; -1 if unable to find one.
      */
     @SuppressWarnings ("unused")
     protected int getNewLeaderByDate(List<Integer> group,
-                                   MIN_MAX newest_oldest)
+                                   Keyword keyword)
                             throws SQLException
       { int  newLeader    = -1;
         long latestDate   = Long.MIN_VALUE;
         long earliestDate = Long.MAX_VALUE;
-        switch (newest_oldest)
-          { case MIN:
+        switch (keyword)
+          { case NEWEST:
               { for (int imageId : group)
                   { long creationDate = getImageCreationDate(imageId);
                     if (creationDate != -1 //only consider valid dates
@@ -398,7 +402,7 @@ public class GroupNormalizer
                   }
                 break;
               }
-            case MAX:
+            case OLDEST:
               { for (int imageId : group)
                   { long creationDate = getImageCreationDate(imageId);
                     if (creationDate != -1 //only consider valid dates
@@ -421,18 +425,17 @@ public class GroupNormalizer
      * Corresponds to specification criterion 'b'.
      *
      * @param group   A list of image IDs in the group.
-     * @param smallest_largest GroupLeaderSelector.MIN_MAX.MIN means smallest (minimum size).
-     *                         while MAX means largest (maxiumum size).
+     * @param keyword Indicates whether to pick SMALLEST or LARGEST image as Leader.
      * @return The ID of the new leader; -1 if could not find one.
      */
     @SuppressWarnings ("unused")
     protected int getNewLeaderByFileSize(List<Integer> group,
-                                       MIN_MAX smallest_largest)
+                                       Keyword keyword)
                                     throws SQLException
       { int  newLeader    = -1;
         String newLeaderName = null;
-        switch (smallest_largest)
-          { case MIN:
+        switch (keyword)
+          { case SMALLEST:
               { //looking for smallest
                 output("Looking for smallest image in group:");
                 long smallestSize = Long.MAX_VALUE;
@@ -450,7 +453,7 @@ public class GroupNormalizer
                 output(String.format("selected: %s (%d)",newLeaderName,smallestSize));
                 break;
               }
-            case MAX:
+            case LARGEST:
               {//looking for largest
                 long largestSize  = Long.MIN_VALUE;
                 output("Looking for largest image in group:");
@@ -468,7 +471,7 @@ public class GroupNormalizer
                 break;
               }
             default:
-              { throw new IllegalArgumentException("should never get here, both values of MIN_MAX tested,");
+              { throw new IllegalArgumentException("should never get here, keyword is not LARGEST or SMALLEST");
               }
           }
         return newLeader;
@@ -622,8 +625,9 @@ public class GroupNormalizer
      * @return hash containing groups whose size is within the specified range, inclusive.
       */
     @SuppressWarnings ("unused")
-    Map<Integer, List<Integer>> filterGroupsBySize(Map<Integer, List<Integer>> groups,
-                                                             RangeInt minMax)
+    Map<Integer, List<Integer>> filterGroupsBySize(Map<Integer,
+                                                   List<Integer>> groups,
+                                                   RangeInt minMax)
       {
         Map<Integer, List<Integer>> filteredGroups = new HashMap<>();
         for (Map.Entry<Integer, List<Integer>> entry : groups.entrySet())
@@ -757,14 +761,14 @@ public class GroupNormalizer
      * @param parsedArgs The parsed command-line arguments.
      */
     void replaceLeaderOfAllGroups(Map<Integer, List<Integer>> groups,
-                                  ArgumentParser parsedArgs)
+                                  ParsedArguments parsedArgs)
       { int modifiedGroups = 0;
-        GroupLeaderSelector selector = parsedArgs.getGroupLeaderSelector();
+        RecursiveParser.SelectClause selector = parsedArgs.getSelectClause();
         for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
           { int oldLeader = group.getKey();
             output("Processing group: " + groupToString(group));
             try
-              { int newLeader = getNewLeader(group.getValue(), selector);
+              { int newLeader = getNewLeader(group.getValue(), parsedArgs);
                 if (newLeader >=0 && newLeader != oldLeader)
                   { group = replaceGroupLeader(group, newLeader);
                     output("Resulting group " + groupToString(group) + " with new leader");
@@ -795,32 +799,37 @@ public class GroupNormalizer
           }
         GroupNormalizer normalizer = null;
         try
-          { ArgumentParser parsedArgs = new ArgumentParser(args);
+          { RecursiveParser parser     = new RecursiveParser();
+            ParsedArguments parsedArgs = parser.parse(args);
             output("\nStarting GroupNormalizer " + Arrays.toString(args));
 
             String dbPath = parsedArgs.getDbPath();
             normalizer = new GroupNormalizer(dbPath);
             output("Successfully connected to the database.");
-
+            
+            RecursiveParser.SelectClause selectClause = parsedArgs.getSelectClause();
+            
             Map<Integer, List<Integer>> groups = normalizer.getSelectGroups(parsedArgs);
             output("Found " + groups.size() + " groups");
             if (groups.isEmpty())
               { return;}
 
-            if (parsedArgs.getGroupLeaderSelector() != null)
+            if (parsedArgs.getLeaderSelector() != null)
                { normalizer.replaceLeaderOfAllGroups(groups, parsedArgs);
                }
 
              //process the actions
-            if (parsedArgs.getAction() != null)
-               { Action.Type action = parsedArgs.getAction();
+            if (parsedArgs.getActionClause() != null)
+               { Keyword action = parsedArgs.getLeaderSelector();
                  switch (action)
-                   { case TAG_SELECTOR:
+                   { case LEADER_SELECTED_BY:
                        normalizer.makeAllTagsTheSame(groups, parsedArgs);
                        break;
-                     case LABEL_SELECTOR:
+                     case LABELS_UNIFIED_BY:
                        normalizer.unifyLabels(groups, parsedArgs);
                        break;
+                     case TAGS_UNIFIED_BY:
+                       normalizer.unifyTags(groups, parsedArgs);
                      default:
                        // list
                        output("\nList of selected groups");
@@ -856,9 +865,15 @@ public class GroupNormalizer
       }
 
     protected  void unifyLabels(Map<Integer, List<Integer>> groups,
-                                   ArgumentParser parsedArgs)
+                                   ParsedArguments parsedArgs)
       {
 
+
+      }
+    protected void unifyTags(Map<Integer, List<Integer>> groups,
+                             ParsedArguments parsedArgs)
+      {
+        throw new IllegalStateException("NYI");
       }
     /**
      * This method can modify tags of groups of images to
@@ -876,7 +891,7 @@ public class GroupNormalizer
      * @throws SQLException If there is a database error.
      */
     protected void makeAllTagsTheSame(Map<Integer, List<Integer>>  groups,
-                                      ArgumentParser               parsedArgs)
+                                      ParsedArguments              parsedArgs)
                           throws SQLException
       { HashSet<LinkedList<Tag>> unifiedTags = computeUnifiedTags(groups, parsedArgs);
         // remember, group = {leaderImageId, [memberImageIds]}
@@ -940,25 +955,25 @@ public class GroupNormalizer
      *
     */
     protected  HashSet<LinkedList<Tag>> computeUnifiedTags(Map<Integer, List<Integer>> groups,
-                                                         ArgumentParser parsedArgs)
+                                                         ParsedArguments parsedArgs)
                                                          throws SQLException
       {
-        Attribute                selector = parsedArgs.getTagSelector();
+        Keyword  keyword = parsedArgs.getUnifyBy();
         HashSet<LinkedList<Tag>> unifiedTags = null;
-        if (selector == null)
-          {throw new IllegalArgumentException("No tag selector specified for unifyTags");}
+        if (keyword == null)
+          {throw new IllegalArgumentException("No tag keyword specified for unifyTags");}
         for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
-          { // examines the group and compute unified tags per the selector
-            unifiedTags = computeGroupUnifiedTags(group, selector);
+          { // examines the group and compute unified tags per the keyword
+            unifiedTags = computeGroupUnifiedTags(group, keyword);
           } // end of loop over all groups
         return unifiedTags;
     }
     HashSet<LinkedList<Tag>> computeGroupUnifiedTags(Map.Entry<Integer, List<Integer>> group,
-                                                             Attribute selector)
+                                                             Keyword keyword)
                                                               throws SQLException
       { HashSet<LinkedList<Tag>> unifiedTags = new HashSet<>();
         // if "LEADER", return the leader tag as the unified tags.
-        if (selector == Attribute.LEADER)
+        if (keyword == Keyword.LEADER_TAGS)
           { int leader = group.getKey();
             output("Leader: "+leader);
             unifiedTags = getImageTags(leader);
@@ -971,7 +986,7 @@ public class GroupNormalizer
             HashSet<LinkedList<Tag>> tagPaths = getImageTags(memberImageId);
             for (LinkedList<Tag> tagPath : tagPaths)
               {
-                switch (selector)
+                switch (keyword)
                   {
                     case UNION:
                       unifiedTags.add(tagPath); //add any missing
@@ -983,7 +998,7 @@ public class GroupNormalizer
 
                     default:
                       throw new IllegalArgumentException("Unknown tag selector: "
-                                                         + selector + " in unifyTags");
+                                                         + keyword + " in unifyTags");
                   }
               }//end of loop over all tag paths for this group member image.
           } //end of loop over all group member images

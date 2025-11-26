@@ -463,7 +463,7 @@ public class GroupNormalizerTest
         // Create group with Leader 100 and member 101
         Map.Entry<Integer, List<Integer>> group = new AbstractMap.SimpleEntry<>(100, Arrays.asList(100, 101));
 
-        HashSet<LinkedList<Tag>> result = normalizer.computeGroupUnifiedTags(group, Attribute.LEADER);
+        HashSet<LinkedList<Tag>> result = normalizer.computeGroupUnifiedTags(group, Keyword.LEADER_TAGS);
 
         assertEquals(1, result.size(), "Leader selection should return exactly the leader's tags");
         assertTrue(result.contains(pathA), "Result should contain the leader's tag path");
@@ -492,7 +492,7 @@ public class GroupNormalizerTest
 
         Map.Entry<Integer, List<Integer>> group = new AbstractMap.SimpleEntry<>(100, Arrays.asList(100, 101));
 
-        HashSet<LinkedList<Tag>> result = normalizer.computeGroupUnifiedTags(group, Attribute.UNION);
+        HashSet<LinkedList<Tag>> result = normalizer.computeGroupUnifiedTags(group, Keyword.UNION);
 
         assertEquals(2, result.size(), "Union should contain both tags");
         assertTrue(result.contains(pathA));
@@ -523,7 +523,7 @@ public class GroupNormalizerTest
 
         Map.Entry<Integer, List<Integer>> group = new AbstractMap.SimpleEntry<>(100, Arrays.asList(100, 101));
 
-        HashSet<LinkedList<Tag>> result = normalizer.computeGroupUnifiedTags(group, Attribute.INTERSECTION);
+        HashSet<LinkedList<Tag>> result = normalizer.computeGroupUnifiedTags(group, Keyword.INTERSECTION);
 
         assertEquals(1, result.size(), "Intersection should only contain common tags");
         assertTrue(result.contains(pathB), "Intersection should contain tag B");

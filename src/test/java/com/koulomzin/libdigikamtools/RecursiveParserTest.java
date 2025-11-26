@@ -15,9 +15,9 @@ class RecursiveParserTest
 
     @Test
     public void testCommand_path_select_album_path_none()
-      { String[] args = {"/db/path/","select","album","/album/path","none"};
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+      { String[]        args         = {"/db/path/","select","album","/album/path","none"};
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains("[dbpath='/db/path/',  [select: [null , album: [/album/path] ]] , [actionclause:[[null], [null], [null], [null], [no action]]]]");
         output(resultString);
@@ -26,9 +26,9 @@ class RecursiveParserTest
     @Test
     public void testCommand_path_select_album()
       { String[] args = {"/db/path/","select","album","/album/path","count"};
-        String resultMustContain = "[dbpath='/db/path/',  [select: [null , album: [/album/path] ]] , [actionclause:[[null], [null], [null], [count ], [null]]]]";
-        RecursiveParser.Command result ;
-        String resultString = null;
+        String          resultMustContain = "[dbpath='/db/path/',  [select: [null , album: [/album/path] ]] , [actionclause:[[null], [null], [null], [count ], [null]]]]";
+        ParsedArguments result ;
+        String          resultString = null;
         try { result = (new RecursiveParser()).parse(args);
               if (result != null)
                { resultString = result.toString();
@@ -46,8 +46,8 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "select", "size", "min=10", "max=20", "none"};
         String resultMustContain
                       = "[dbpath='/db/path/',  [select: [size: [min=10,max=20] , null]] , [actionclause:[[null], [null], [null], [null], [no action]]]]";
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain,
                               resultString);
@@ -58,8 +58,8 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "select", "size", "min=10", "max=20"};
         String resultMustContain
         = "[dbpath='/db/path/',  [select: [size: [min=10,max=20] , null]] , [actionclause:[[null], [null], [null], [null], [null]]]]";
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain);
       }
@@ -71,8 +71,8 @@ class RecursiveParserTest
         String resultMustContain
         = "[dbpath='/db/path/',  [select: [size: [min=10,max=2147483647] , null]] , [actionclause:[[null], [null], [null], [null], [no action]]]]";
 
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain);
       }
@@ -83,8 +83,8 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "select", "size", "max=10"};
         String resultMustContain
         = "[dbpath='/db/path/',  [select: [size: [min=0,max=10] , null]] , [actionclause:[[null], [null], [null], [null], [null]]]]";
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain);
       }
@@ -94,8 +94,8 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "select","album", "/album/path", "size", "max=10", "min=0"};
         String resultMustContain
         = "[dbpath='/db/path/',  [select: [size: [min=0,max=10] , album: [/album/path] ]] , [actionclause:[[null], [null], [null], [null], [null]]]]";
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain);
       }
@@ -105,8 +105,8 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "select", "size", "max=10", "min=0","album", "/album/path"};
         String resultMustContain
         = "[dbpath='/db/path/',  [select: [size: [min=0,max=10] , album: [/album/path] ]] , [actionclause:[[null], [null], [null], [null], [null]]]]";
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain);
       }
@@ -116,8 +116,8 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "select", "size", "min=0", "leader", "age=oldest"};
         String resultMustContain
         = "[dbpath='/db/path/',  [select: [size: [min=0,max=2147483647] , null]] , [actionclause:[[leaderelectedby= [[age=oldest][null][null]]], [null], [null], [null], [null]]]]";
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain);
       }
@@ -127,8 +127,8 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "select", "size", "min=0", "leader", "age=newest"};
         String resultMustContain
         = "[dbpath='/db/path/',  [select: [size: [min=0,max=2147483647] , null]] , [actionclause:[[leaderelectedby= [[age=newest][null][null]]], [null], [null], [null], [null]]]]";
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain,
                               resultString);
@@ -139,8 +139,8 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "select", "size", "min=0", "leader", "size=largest"};
         String resultMustContain
         = "[dbpath='/db/path/',  [select: [size: [min=0,max=2147483647] , null]] , [actionclause:[[leaderelectedby= [[null][size=largest][null]]], [null], [null], [null], [null]]]]";
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain);
       }
@@ -150,8 +150,8 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "select", "size", "min=0", "leader", "size=smallest"};
         String resultMustContain
         = "[dbpath='/db/path/',  [select: [size: [min=0,max=2147483647] , null]] , [actionclause:[[leaderelectedby= [[null][size=smallest][null]]], [null], [null], [null], [null]]]]";
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain,
                               resultString);
@@ -162,8 +162,8 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "select", "size", "min=0", "leader", "extension=.cr2,.jpg"};
         String resultMustContain
         = "[dbpath='/db/path/',  [select: [size: [min=0,max=2147483647] , null]] , [actionclause:[[leaderelectedby= [[null][null][extension= '.cr2,.jpg']]], [null], [null], [null], [null]]]]";
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain);
       }
@@ -173,8 +173,8 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "select", "size", "min=0", "tag", "leader"};
         String resultMustContain
         = "[dbpath='/db/path/',  [select: [size: [min=0,max=2147483647] , null]] , [actionclause:[[null], [tagsunifiedby=leadertags], [null], [null], [null]]]]";
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain);
       }
@@ -184,8 +184,8 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "select", "size", "min=0", "tag", "int"};
         String resultMustContain
         = "[dbpath='/db/path/',  [select: [size: [min=0,max=2147483647] , null]] , [actionclause:[[null], [tagsunifiedby=intersection], [null], [null], [null]]]]";
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain);
       }
@@ -194,8 +194,8 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "select", "size", "min=0", "tag", "uni"};
         String resultMustContain
         = "[dbpath='/db/path/',  [select: [size: [min=0,max=2147483647] , null]] , [actionclause:[[null], [tagsunifiedby=union], [null], [null], [null]]]]" ;
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain);
       }
@@ -205,8 +205,8 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "leader", "size=smallest"};
         String resultMustContain
         = "[dbpath='/db/path/',  [null] , [actionclause:[[leaderelectedby= [[null][size=smallest][null]]], [null], [null], [null], [null]]]]";
-        RecursiveParser.Command result = (new RecursiveParser()).parse(args);
-        String resultString = result.toString();
+        ParsedArguments result       = (new RecursiveParser()).parse(args);
+        String          resultString = result.toString();
         System.out.println(resultString);
         assertOutputContains( resultMustContain);
       }
