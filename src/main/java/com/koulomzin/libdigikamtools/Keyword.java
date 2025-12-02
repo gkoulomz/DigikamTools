@@ -2,25 +2,45 @@ package com.koulomzin.libdigikamtools;
 
 public enum Keyword
   {
-    AGE(              "age",            "age"),
-    ALBUM(            "album",          "alb"),
-    COUNT(            "count",          "cou"),
-    EXTENSION(        "extension",        "ext"),
-    INTERSECTION(     "intersection",     "int"),
+    AGE_LEADER_SELECTOR("age", "age"),
+    ALBUM_FILTER("album", "alb"),
+    COUNT_ACTION("count", "cou"),
+    /** Selects Leader by extension precedence */
+    EXTENSION_LEADER_SELECTOR("extension", "ext"),
+    /** A tag/label unification criterion indicating tags/labels for group are intersection
+     * of all group member tags/labels */
+    INTERSECTION_UNIFIER("intersection", "int"),
+    /** Holds Label unification criteria */
     LABELS_UNIFIED_BY("labelsunifiedby", "lab"), //leader, intersection, union
-    LARGEST(          "largest",          "lar"),
+    /** Leader Unifica
+     * tion criterion selects the largest image file to be leader */
+    LARGEST_LEADER_SELECTOR("largest", "lar"),
+    /** holds criteria for leader selection */
     LEADER_SELECTED_BY("leaderelectedby", "lea"), // extension, age, size
-    LEADER_TAGS(      "leadertags",       "lea"), //todo: not unique
-    MAX(              "maximum",          "max"),
-    MIN(              "minimum",          "min"),
-    NEWEST(           "newest",           "new"),
+    /** Tag unification criterion make all images have leader's tags */
+    LEADER_TAG_UNIFIER("leadertags", "lea"), //todo: not unique
+
+    /** qualifier for filtering groups by maximum size */
+   MAX(              "maximum",          "max"),
+    /** qualifier for filtering groups by minimum size */
+   MIN(              "minimum",          "min"),
+    /** A leader selection criterio which picks the newest image file to be leader */
+    NEWEST_LEADER_SELECTOR("newest", "new"),
+    /** Action selector causes a NO-OP */
     NONE(             "none",             "non"),
-    OLDEST(           "oldest",           "old"),
+    /** A leader selection criterio which picks the oldest image file to be leader */
+    OLDEST_LEADER_SELECTOR(           "oldest",           "old"),
+    /** Begins a selection criterion */
     SELECT(           "select",           "sel"),
-    SIZE(             "size",             "siz"),
-    SMALLEST(         "smallest",         "sma"),
+    SIZE_GROUP_SELECTOR("size","siz"),
+    /** Criterion indicates size is used group leader */
+    SIZE_LEADER_SELECTOR("size", "siz"),
+    /** A leader selection criterio which picks the smallest image file to be leader */
+    SMALLEST_LEADER_SELECTOR("smallest", "sma"),
+   /** Introduces tag unification criteria */
     TAGS_UNIFIED_BY(  "tagsunifiedby",    "tag"), //leader, intersection, union
-    UNION(            "union",            "uni");
+    /** A tag unification criterion indicating tags for group are union of all group member tags */
+    UNION_UNIFIER("union", "uni");
 
     //    boolean matches(Keyword text)
     //      { return matches(text.keywordText);

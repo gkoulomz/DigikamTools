@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import static com.koulomzin.libdigikamtools.RangeInt.defaultSizeRange;
+import static com.koulomzin.libdigikamtools.RangeInt.DEFAULT_SIZE_RANGE;
 
 /**
  * This class provides methods to normalize groups of images in a Digikam database.
@@ -179,7 +179,7 @@ public class GroupNormalizer
         if (album != null && album.length() > 0)
           { groups = filterGroupsByAlbum(groups, album);
           }
-        if (defaultSizeRange != sizeRange)
+        if (sizeRange != null)
           { groups = filterGroupsBySize(groups, sizeRange);//todo: make one routine to filter by album & size?
           }
         if (groups.isEmpty())
@@ -256,7 +256,7 @@ public class GroupNormalizer
      * The LinkedList of contains the tags in descending order from root down to the leaf.
      * @throws SQLException If there is a database error.
      */
-    protected  HashSet<LinkedList<Tag>> getImageTags(int imageId) throws SQLException
+    protected  TagPathSet getImageTags(int imageId) throws SQLException
       { // Get tag paths for all tags associated with the image.
          //Thank you Gemni:
         String query =  "WITH RECURSIVE TagPath AS ("
@@ -318,29 +318,32 @@ public class GroupNormalizer
               // 27429xxx.CR2	   496	    UK	          29	          26
               // 27429xxx.CR2	   496	    Place	        26	          0   /place/Uk/Cotswolds/Painswick
 
-        HashSet<LinkedList<Tag>> tagPaths = new HashSet<>();//will hold all tag paths associated with this image.
+        TagPathSet tagPathSet = new TagPathSet();
+
         try (PreparedStatement pstmt = connection.prepareStatement(query))
           { pstmt.setInt(1, imageId);
             ResultSet rs = pstmt.executeQuery();
-            LinkedList<Tag> tagPath = new LinkedList<>(); // will hold all tags of path
+            LinkedList<Tag> tagPathTags = new LinkedList<>(); // will hold all tags of path
             while  (rs.next()) // consume all the tags in all the path segments
               { Tag t = new Tag(rs.getInt("TagId"),
                                 rs.getInt("Parentid"),
                                 rs.getString("TagName"));
-                tagPath.addLast(t); //accumulate tags to path tail.
+
+                tagPathTags.addLast(t); //accumulate tags to path tail.
                 output(rs.getString("ImageName") + ": added tag to path: " + t);
                 if (rs.getInt("ParentId") == 0 //reached top of path
                     &&
-                    !tagPath.isEmpty()//should never happen??
-                  )
-                  { tagPaths.add(tagPath);
-                    output(rs.getString("ImageName") + ": added tag path: " + tagPath +" to tag paths set.");
-                    tagPath.clear();
+                    !tagPathTags.isEmpty()//should never happen??
+                    )
+                  { TagPath tp = new TagPath(tagPathTags);
+                    tagPathSet.add(tp);
+                    output(rs.getString("ImageName") + ": added tag path: " + tp +" to tag paths set.");
+                    tagPathTags.clear();
                   }
               }
 
           }
-        return tagPaths;
+        return tagPathSet;
       }
 
 
@@ -360,13 +363,13 @@ public class GroupNormalizer
         Keyword leaderSelectKeyword = parsedArguments.getLeaderSelector();
         int     newLeader = -1;
         switch (leaderSelectKeyword)
-          { case OLDEST, NEWEST:
+          { case OLDEST_LEADER_SELECTOR, NEWEST_LEADER_SELECTOR:
               newLeader = getNewLeaderByDate(group, leaderSelectKeyword);
               break;
-            case LARGEST, SMALLEST:
+            case LARGEST_LEADER_SELECTOR, SMALLEST_LEADER_SELECTOR:
               newLeader = getNewLeaderByFileSize(group, leaderSelectKeyword);
               break;
-            case EXTENSION:
+            case EXTENSION_LEADER_SELECTOR:
               String extensions = "";
               extensions = parsedArguments.getAlbum();
               List<String> extList = Arrays.asList(extensions.split(","));
@@ -390,7 +393,7 @@ public class GroupNormalizer
         long latestDate   = Long.MIN_VALUE;
         long earliestDate = Long.MAX_VALUE;
         switch (keyword)
-          { case NEWEST:
+          { case NEWEST_LEADER_SELECTOR:
               { for (int imageId : group)
                   { long creationDate = getImageCreationDate(imageId);
                     if (creationDate != -1 //only consider valid dates
@@ -402,7 +405,7 @@ public class GroupNormalizer
                   }
                 break;
               }
-            case OLDEST:
+            case OLDEST_LEADER_SELECTOR:
               { for (int imageId : group)
                   { long creationDate = getImageCreationDate(imageId);
                     if (creationDate != -1 //only consider valid dates
@@ -435,7 +438,7 @@ public class GroupNormalizer
       { int  newLeader    = -1;
         String newLeaderName = null;
         switch (keyword)
-          { case SMALLEST:
+          { case SMALLEST_LEADER_SELECTOR:
               { //looking for smallest
                 output("Looking for smallest image in group:");
                 long smallestSize = Long.MAX_VALUE;
@@ -453,7 +456,7 @@ public class GroupNormalizer
                 output(String.format("selected: %s (%d)",newLeaderName,smallestSize));
                 break;
               }
-            case LARGEST:
+            case LARGEST_LEADER_SELECTOR:
               {//looking for largest
                 long largestSize  = Long.MIN_VALUE;
                 output("Looking for largest image in group:");
@@ -624,12 +627,14 @@ public class GroupNormalizer
      * @param minMax permitted range for group sizes
      * @return hash containing groups whose size is within the specified range, inclusive.
       */
-    @SuppressWarnings ("unused")
+
     Map<Integer, List<Integer>> filterGroupsBySize(Map<Integer,
                                                    List<Integer>> groups,
                                                    RangeInt minMax)
       {
         Map<Integer, List<Integer>> filteredGroups = new HashMap<>();
+        if (minMax == null || minMax == DEFAULT_SIZE_RANGE)
+          return groups;
         for (Map.Entry<Integer, List<Integer>> entry : groups.entrySet())
           { int           leader    = entry.getKey();
             List<Integer> members   = entry.getValue();
@@ -763,7 +768,7 @@ public class GroupNormalizer
     void replaceLeaderOfAllGroups(Map<Integer, List<Integer>> groups,
                                   ParsedArguments parsedArgs)
       { int modifiedGroups = 0;
-        RecursiveParser.SelectClause selector = parsedArgs.getSelectClause();
+        RecursiveParser.SelectGroupsClause selector = parsedArgs.getSelectClause();
         for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
           { int oldLeader = group.getKey();
             output("Processing group: " + groupToString(group));
@@ -794,7 +799,7 @@ public class GroupNormalizer
       { if (isJUnitTest())
           output("Running in JUnit test mode");
         if (args.length < 2)
-          { output("Usage: GroupNormalizer <db_path> <action> [qualifiers...]");
+          { output("Usage: GroupNormalizer <db_path> {select <selectors>}{<action> [qualifiers...]}");
             return;
           }
         GroupNormalizer normalizer = null;
@@ -807,36 +812,45 @@ public class GroupNormalizer
             normalizer = new GroupNormalizer(dbPath);
             output("Successfully connected to the database.");
             
-            RecursiveParser.SelectClause selectClause = parsedArgs.getSelectClause();
-            
+            //RecursiveParser.SelectGroupsClause selectClause = parsedArgs.getSelectClause();
+
             Map<Integer, List<Integer>> groups = normalizer.getSelectGroups(parsedArgs);
             output("Found " + groups.size() + " groups");
             if (groups.isEmpty())
               { return;}
-
+            if (! parsedArgs.getActionClause().anActionIsDefined())
+              { output("Warning: no actions specified.");
+                return;
+              }
             if (parsedArgs.getLeaderSelector() != null)
                { normalizer.replaceLeaderOfAllGroups(groups, parsedArgs);
                }
+            normalizer.makeAllTagsTheSame(groups, parsedArgs);
 
              //process the actions
-            if (parsedArgs.getActionClause() != null)
-               { Keyword action = parsedArgs.getLeaderSelector();
-                 switch (action)
-                   { case LEADER_SELECTED_BY:
-                       normalizer.makeAllTagsTheSame(groups, parsedArgs);
-                       break;
-                     case LABELS_UNIFIED_BY:
-                       normalizer.unifyLabels(groups, parsedArgs);
-                       break;
-                     case TAGS_UNIFIED_BY:
-                       normalizer.unifyTags(groups, parsedArgs);
-                     default:
-                       // list
-                       output("\nList of selected groups");
-                       GroupNormalizer.listGroups(groups);
-                       break;
-                   }
-               }
+//            if (parsedArgs.getActionClause() != null)
+//               { Keyword action = parsedArgs.getLeaderSelector();
+//                 if (action == null)
+//                   { output("WARNING: no actions specified");
+//                     return;
+//                   }
+//                 switch (action)
+//                   { case LEADER_SELECTED_BY:
+//                       normalizer.replaceLeaderOfAllGroups(groups, parsedArgs);
+//                     normalizer.makeAllTagsTheSame(groups, parsedArgs);
+//                       break;
+//                     case LABELS_UNIFIED_BY:
+//                       normalizer.unifyLabels(groups, parsedArgs);
+//                       break;
+//                     case TAGS_UNIFIED_BY:
+//                       normalizer.unifyTags(groups, parsedArgs);
+//                     default:
+//                       // list
+//                       output("\nList of selected groups");
+//                       GroupNormalizer.listGroups(groups);
+//                       break;
+//                   }
+//               }
 
 
           } catch (IllegalArgumentException e)
@@ -893,7 +907,12 @@ public class GroupNormalizer
     protected void makeAllTagsTheSame(Map<Integer, List<Integer>>  groups,
                                       ParsedArguments              parsedArgs)
                           throws SQLException
-      { HashSet<LinkedList<Tag>> unifiedTags = computeUnifiedTags(groups, parsedArgs);
+      { Keyword  keyword = parsedArgs.getUnifyBy();
+        if (keyword == null) // no tag unification requested.
+          {
+            return;
+          }
+        TagPathSet unifiedTags = computeUnifiedTags(groups, parsedArgs);
         // remember, group = {leaderImageId, [memberImageIds]}
         // for each image of a group :
         //    remove all tags (not in unifiedTags?) associated with Image from ImageTags
@@ -910,7 +929,7 @@ public class GroupNormalizer
 
     /**
      * Updates the tags associated with an image in the database.
-     * Removes all ImageTags entris referring Image with Key memberImageId
+     * Removes all ImageTags entries referring to Image with Key memberImageId
      * Inserts a new set of ImageTags entries based on the unifiedTags.
      * The deletion and insertion are done within a single transaction.
      * @param memberImageId The ID of the image whose tags are being updated.
@@ -921,7 +940,7 @@ public class GroupNormalizer
      *                    the tag tree defined in the Tags table by following parent links.
      * @throws SQLException  If there is a database error.
      */
-    protected void replaceImageTags(int memberImageId, HashSet<LinkedList<Tag>> unifiedTags) throws SQLException
+    protected void replaceImageTags(int memberImageId, TagPathSet unifiedTags) throws SQLException
       {
         String deleteQuery = "DELETE FROM ImageTags WHERE imageid = ?";
         connection.setAutoCommit(false);
@@ -930,10 +949,10 @@ public class GroupNormalizer
           { String insertQuery = "INSERT INTO ImageTags (imageid, tagid) VALUES (?, ?)";
             try (PreparedStatement insertStmt = connection.prepareStatement(insertQuery);
                  ResultSet inserted = insertStmt.executeQuery();)
-              { for (LinkedList<Tag> tagPath : unifiedTags)
+              { for (TagPath tagPath : unifiedTags)
                   {
                     insertStmt.setInt(1, memberImageId);
-                    insertStmt.setInt(2, tagPath.getLast().id());//todo: make sure "last" is ok
+                    insertStmt.setInt(2, tagPath.getLeafTag().id());//todo: make sure "last" is ok
                     insertStmt.addBatch();
                     output("Adding tag path: " + tagPath);
                   }
@@ -954,12 +973,12 @@ public class GroupNormalizer
      * Computes the unified tags for a group.
      *
     */
-    protected  HashSet<LinkedList<Tag>> computeUnifiedTags(Map<Integer, List<Integer>> groups,
+    protected  TagPathSet computeUnifiedTags(Map<Integer, List<Integer>> groups,
                                                          ParsedArguments parsedArgs)
                                                          throws SQLException
       {
         Keyword  keyword = parsedArgs.getUnifyBy();
-        HashSet<LinkedList<Tag>> unifiedTags = null;
+        TagPathSet unifiedTags = null;
         if (keyword == null)
           {throw new IllegalArgumentException("No tag keyword specified for unifyTags");}
         for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
@@ -968,32 +987,34 @@ public class GroupNormalizer
           } // end of loop over all groups
         return unifiedTags;
     }
-    HashSet<LinkedList<Tag>> computeGroupUnifiedTags(Map.Entry<Integer, List<Integer>> group,
-                                                             Keyword keyword)
-                                                              throws SQLException
-      { HashSet<LinkedList<Tag>> unifiedTags = new HashSet<>();
+    TagPathSet computeGroupUnifiedTags(Map.Entry<Integer, List<Integer>> group,
+                                       Keyword keyword)
+                                      throws SQLException
+      { TagPathSet unifiedTags = new TagPathSet();
         // if "LEADER", return the leader tag as the unified tags.
-        if (keyword == Keyword.LEADER_TAGS)
-          { int leader = group.getKey();
-            output("Leader: "+leader);
-            unifiedTags = getImageTags(leader);
+        int leader = group.getKey();
+        output("Leader: "+leader);
+        unifiedTags = getImageTags(leader);
+
+        if (keyword == Keyword.LEADER_TAG_UNIFIER)
+          { return unifiedTags;
           }
         else
          // return union or intersection of all tags as unified tags
          for (int memberImageId : group.getValue())
           { //
             //for each group member image, get the all the tag paths.
-            HashSet<LinkedList<Tag>> tagPaths = getImageTags(memberImageId);
-            for (LinkedList<Tag> tagPath : tagPaths)
+            TagPathSet tagPaths = getImageTags(memberImageId);
+            for (TagPath tagPath : tagPaths)
               {
                 switch (keyword)
                   {
-                    case UNION:
-                      unifiedTags.add(tagPath); //add any missing
+                    case UNION_UNIFIER:
+                      unifiedTags.union(tagPath); //add any missing
                       break;
 
-                    case INTERSECTION:
-                      unifiedTags.retainAll(tagPath);// keep only what is in intersection
+                    case INTERSECTION_UNIFIER                    :
+                      unifiedTags.intersect(tagPath);// keep only what is in intersection
                       break;
 
                     default:

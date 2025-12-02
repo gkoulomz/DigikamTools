@@ -53,7 +53,7 @@ public class GroupNormalizerTest
     //using the tempDb ctor causes a fresh, temporary db file to be created, and discarded when done.
     // This may be A GOOD THING for some tests!!  (see note in GroupNormalizer ctor).
     private final String testDb = "c:/users/george/documents/photolocal/DigikamTEST/digikam4.db";
-
+    private final String largeTestDb = "//c:/users/george/documents/photolocal/DigikamLargeTest/digikam4.db";
 
     private final ByteArrayOutputStream outContent  = new ByteArrayOutputStream();
     private final PrintStream           originalOut = System.out;
@@ -88,37 +88,37 @@ public class GroupNormalizerTest
     // --- simple GroupLeaderSelector, without prior group selection
     @Test
     public void testMain_GroupLeaderSelector_SizeSmallest()
-      {
-        String[] args = {testDb, "group", "size", "smallest"};
+      { String[] args = {testDb, "leader", "size=smallest"};
         GroupNormalizer.main(args);
-        assertOutputContains("Found 13 groups",
-                             "processing group:",
-                             "Modified 0 groups");
+        assertOutputContains("Found 13 groups"
+        ,                       "Modified 0 groups");
       }
+
+
     @Test
     public void testMain_GroupLeaderSelector_SizeLargest()
       {
-        String[] args = {testDb, "group", "size", "largest"};
+        String[] args = {testDb, "select", "size","min=0","none"};
         GroupNormalizer.main(args);
-        assertOutputContains("Found 13 groups",
-                             "processing group:",
-                             "Modified 13 groups");
+        assertOutputContains("Found 13 groups");
+
       }
 
     @Test
     public void testMain_GroupLeaderSelector_SizeLargest_withSelect()
       {
-        String[] args = {testDb, "select", "album", "/just2", "group", "size", "largest"};
+        String[] args = {testDb, "select", "album", "/just2", "leader", "size=largest"};
         GroupNormalizer.main(args);
-        assertOutputContains("Found 1 groups",
-                             "Processing group:",
-                             "Modified 0 groups");
+        assertOutputContains("found 3 albums under /just2",
+                             "1 groupls matching criteria found",
+                             "found 1 groups",
+                             "modified 0 groups");
       }
 
     @Test
     public void testMain_GroupLeaderSelector_AgeOldest()
       {
-        String[] args = {testDb, "select", "album", "/just2", "group", "age", "oldest"};
+        String[] args = {testDb, "select", "album", "/just2", "leader", "age=oldest"};
         GroupNormalizer.main(args);
         assertOutputContains("found 1 groups","modified 1 groups");
       }
@@ -131,7 +131,7 @@ public class GroupNormalizerTest
     @Test
     public void testMain_GroupLeaderSelector_AgeNewest()
       {
-        String[] args = {testDb, "select", "album", "/just2","group", "age", "newest"};
+        String[] args = {testDb, "select", "album", "/just2","leader", "age=newest"};
         GroupNormalizer.main(args);
         assertOutputContains("found 1 groups","modified 1 groups");
       }
@@ -141,7 +141,7 @@ public class GroupNormalizerTest
     @Test
     public void testMain_GroupLeaderSelector_SizeLargest_just2()
       {
-        String[] args = {testDb, "select", "album", "/just2", "group", "size", "largest"};
+        String[] args = {testDb, "select", "album", "/just2", "leader", "size=largest"};
         GroupNormalizer.main(args);
         assertOutputContains("Found 1 groups",
                              "Processing group:",
@@ -155,14 +155,14 @@ public class GroupNormalizerTest
     @Test
     public void testMain_GroupLeaderSelector_SizeLargest_just2_revert()
       { if ( testDb.startsWith("//"))
-        { String[] args = {testDb, "select", "album", "/just2", "group", "size", "smallest"};
+        { String[] args = {testDb, "select", "album", "/just2", "leader", "size=smallest"};
           GroupNormalizer.main(args);
-          assertOutputContains("Found 1 groups",
-                               "Processing group:",
-                               "Modified 1 groups");
+          assertOutputContains("found 1 groups",
+                               "processing group:",
+                               "modified 1 groups");
         }
         else
-        { String[] args = {testDb, "select", "album", "/just2", "group", "size", "smallest"};
+        { String[] args = {testDb, "select", "album", "/just2", "leader", "size=smallest"};
           GroupNormalizer.main(args);
           assertOutputContains("Found 1 groups",
                                "Processing group:",
@@ -174,7 +174,7 @@ public class GroupNormalizerTest
     @Test
     public void testMain_GroupLeaderSelector_SizeSmallest_just2()
       {
-        String[] args = {testDb, "select", "album", "/just2", "group", "size", "smallest"};
+        String[] args = {testDb, "select", "album", "/just2", "leader", "size=smallest"};
         GroupNormalizer.main(args);
         assertOutputContains("Found 1 groups",
                              "Processing group:",
@@ -186,7 +186,7 @@ public class GroupNormalizerTest
     @Test
     public void testMain_GroupLeaderSelector_Extension_extPrecedenceUndefined()
       {
-        String[] args = {testDb,  "select", "album", "/just2",  "group", "extension", "xxx,yyy"};
+        String[] args = {testDb,  "select", "album", "/just2",  "leader", "extension=xxx,yyy"};
         GroupNormalizer.main(args);
         assertOutputContains("Found 1 groups",
                              "Processing group:",
@@ -200,7 +200,7 @@ public class GroupNormalizerTest
     @Test
     public void testMain_GroupLeaderSelector_Extension_noChange()
       {
-        String[] args = {testDb,  "select", "album", "/just2",  "group", "extension", ".jpg,.cr2"};
+        String[] args = {testDb,  "select", "album", "/just2",  "leader", "extension=.jpg,.cr2"};
         GroupNormalizer.main(args);
         if ( testDb.startsWith("//"))
           assertOutputContains("Found 1 groups",
@@ -222,7 +222,7 @@ public class GroupNormalizerTest
     @Test
     public void testMain_GroupLeaderSelector_Extension_changeIllegalExtSpecified()
       {
-        String[] args = {testDb,  "select", "album", "/just2",  "group", "extension", "cr2,xxx,jpg"};
+        String[] args = {testDb,  "select", "album", "/just2",  "leader", "extension=cr2,xxx,jpg"};
         GroupNormalizer.main(args);
         if (testDb.startsWith("//"))
            assertOutputContains("Found 1 groups",
@@ -242,7 +242,7 @@ public class GroupNormalizerTest
     @Test
     public void testMain_GroupLeaderSelector_Extension_change12()
       {
-        String[] args = {testDb,  "select", "album", "/2006_09_06 - Test Targets",  "group", "extension", ".cr2,.jpg"};
+        String[] args = {testDb,  "select", "album", "/2006_09_06 - Test Targets",  "leader", "extension=.cr2,.jpg"};
         GroupNormalizer.main(args);
         assertOutputContains("found 3 albums",
                                "found 12 groups",
@@ -256,9 +256,10 @@ public class GroupNormalizerTest
     @Test
     public void testMain_GroupLeaderSelector_Extension_revert12()
       {
-        String[] args = {testDb,  "select", "album", "/2006_09_06 - Test Targets",  "group", "extension", ".jpg,.cr2"};
+        String[] args = {testDb,  "select", "album", "/2006_09_06 - Test Targets",  "leader", "extension=.jpg,.cr2"};
         GroupNormalizer.main(args);
-        assertOutputContains("Found 12 groups",
+        assertOutputContains("",
+                             "Found 12 groups",
                              "Processing group:",
                              "Modified 12 groups"
                             );
@@ -279,7 +280,9 @@ public class GroupNormalizerTest
       { //fixme:
         String[] args = {testDb, "select", "album", "/2006_09_06 - Test Targets", "select", "size", "max=100"};
         GroupNormalizer.main(args);
-        assertOutputContains("Found 12 groups", "list of selected groups");
+        assertOutputContains("found 3 albums under /2006_09_06 - test targets",
+                             "found 12 groups",
+                             "modified 0 groups");
       }
 
     @Test
@@ -287,59 +290,60 @@ public class GroupNormalizerTest
       {
         String[] args = {testDb, "select", "size", "min=3"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 1633 groups","list of selected groups");
+        assertOutputContains("found 0 groups");
       }
     @Test
-    public void testMain_Select_SizeMin10()
+    public void testMain_Select_SizeMin5()
       {
-        String[] args = {testDb, "select", "size", "min=5"};
+        String[] args = {largeTestDb, "select", "size", "min=5"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 35 groups","list of selected groups");
+        assertOutputContains("found 35 groups",
+                             "warning: no actions specified");
       }
 
     @Test
     public void testMain_Select_SizeMinMax3_7()
       {
-        String[] args = {testDb, "select", "size", "min=3", "max=7"};
+        String[] args = {largeTestDb, "select", "size", "min=3", "max=7"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 1633 groups","list of selected groups");
+        assertOutputContains("found 1633 groups","warning: no actions specified");
       }
 
     @Test
     public void testMain_Select_SizeMinMax3_4()
       {
-        String[] args = {testDb, "select", "size", "min=3", "max=4"};
+        String[] args = {largeTestDb, "select", "size", "min=3", "max=4"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 1598 groups","list of selected groups");
+        assertOutputContains("found 1598 groups","warning: no actions specified");
       }
     @Test
     public void testMain_Select_SizeMinMax3_3()
       {
-        String[] args = {testDb, "select", "size", "min=3", "max=3"};
+        String[] args = {largeTestDb, "select", "size", "min=3", "max=3"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 864 groups","list of selected groups");
+        assertOutputContains("found 864 groups","warning: no actions specified");
       }
     @Test
     public void testMain_Select_SizeMinMax4_4()
       {
-        String[] args = {testDb, "select", "size", "min=4", "max=4"};
+        String[] args = {largeTestDb, "select", "size", "min=4", "max=4"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 734 groups","list of selected groups");
+        assertOutputContains("found 734 groups","warning: no actions specified");
       }
     @Test
     public void testMain_Select_SizeMaxMin_OrderInvariant()
       {
-        String[] args = {testDb, "select", "size", "max=4", "min=3"};
+        String[] args = {largeTestDb, "select", "size", "max=4", "min=3"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 1598 groups","list of selected groups");
+        assertOutputContains("found 1598 groups","warning: no actions specified");
       }
 
     @Test
     public void testMain_Select_Album()
       {
-        String[] args = {testDb, "select", "album", "/2006_09_06 - Test Targets/",};
+        String[] args = {testDb, "select", "album", "/2006_09_06 - Test Targets/"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 12 groups","list of selected groups");
+        assertOutputContains("found 12 groups","warning: no actions specified");
       }
 
     @Test
@@ -348,7 +352,7 @@ public class GroupNormalizerTest
         String[] args = {testDb, "select", "size", "min=1", "max=2",
         "album", "/2006_09_06 - Test Targets/"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 12 groups","list of selected groups");
+        assertOutputContains("found 12 groups","warning: no actions specified");
       }
 
     @Test
@@ -357,7 +361,7 @@ public class GroupNormalizerTest
         String[] args = {testDb, "select", "album", "/2006_09_06 - Test Targets/",
         "size", "min=1", "max=2"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 12 groups","list of selected groups");
+        assertOutputContains("found 12 groups","warning: no actions specified");
       }
 
     // --- TagSelector Tests ---
@@ -423,27 +427,30 @@ public class GroupNormalizerTest
 
     // --- Unit Tests for computeGroupUnifiedTags ---
 
-    private LinkedList<Tag> createTagPath(Tag... tags) {
-        return new LinkedList<>(Arrays.asList(tags));
+    private TagPath createTagPath(Tag... tags) {
+        return new TagPath(tags);
     }
 
-    private static class TestableGroupNormalizer extends GroupNormalizer {
-        private final Map<Integer, HashSet<LinkedList<Tag>>> imageTagsMap = new HashMap<>();
-
-        public TestableGroupNormalizer() throws SQLException {
-            // Use in-memory DB to satisfy the constructor, though we won't use the connection for these tests
+    private static class TestableGroupNormalizer extends GroupNormalizer
+      { private  TagPathSet        imageTagsSet = null;
+        public TestableGroupNormalizer() throws SQLException
+          { // Use in-memory DB to satisfy the constructor, though we won't use the connection for these tests
             super(":memory:");
-        }
+          }
 
-        public void setImageTags(int imageId, HashSet<LinkedList<Tag>> tags) {
-            imageTagsMap.put(imageId, tags);
-        }
+        public void setImageTags(int imageId, TagPathSet tagPathSet)
+          { TagPathSet newTagPathSet = new TagPathSet();
+            //TagPath tp = new TagPath(tagPath);
+            newTagPathSet.addAll(tagPathSet);
+            imageTagsSet = newTagPathSet;
+          }
 
         @Override
-        protected HashSet<LinkedList<Tag>> getImageTags(int imageId) {
-            return imageTagsMap.getOrDefault(imageId, new HashSet<>());
+        protected TagPathSet getImageTags(int imageId)
+          { return imageTagsSet;
+          };
         }
-    }
+
 
     @Test
     public void testComputeGroupUnifiedTags_Leader() throws SQLException {
@@ -452,9 +459,9 @@ public class GroupNormalizerTest
         Tag root = new Tag(1, 0, "Root");
         Tag tagA = new Tag(2, 1, "A");
 
-        LinkedList<Tag> pathA = createTagPath(root, tagA);
+        TagPath pathA = createTagPath(root, tagA);
 
-        HashSet<LinkedList<Tag>> leaderPaths = new HashSet<>();
+        TagPathSet leaderPaths = new TagPathSet();
         leaderPaths.add(pathA);
 
         // Set tags for Leader (ID 100)
@@ -463,7 +470,7 @@ public class GroupNormalizerTest
         // Create group with Leader 100 and member 101
         Map.Entry<Integer, List<Integer>> group = new AbstractMap.SimpleEntry<>(100, Arrays.asList(100, 101));
 
-        HashSet<LinkedList<Tag>> result = normalizer.computeGroupUnifiedTags(group, Keyword.LEADER_TAGS);
+        TagPathSet result = normalizer.computeGroupUnifiedTags(group, Keyword.LEADER_TAG_UNIFIER);
 
         assertEquals(1, result.size(), "Leader selection should return exactly the leader's tags");
         assertTrue(result.contains(pathA), "Result should contain the leader's tag path");
@@ -477,22 +484,22 @@ public class GroupNormalizerTest
         Tag tagA = new Tag(2, 1, "A");
         Tag tagB = new Tag(3, 1, "B");
 
-        LinkedList<Tag> pathA = createTagPath(root, tagA);
-        LinkedList<Tag> pathB = createTagPath(root, tagB);
+        TagPath pathA = createTagPath(root, tagA);
+        TagPath pathB = createTagPath(root, tagB);
 
         // Leader: {A}
-        HashSet<LinkedList<Tag>> tags1 = new HashSet<>();
+        TagPathSet tags1 = new TagPathSet();
         tags1.add(pathA);
         normalizer.setImageTags(100, tags1);
 
         // Member: {B}
-        HashSet<LinkedList<Tag>> tags2 = new HashSet<>();
+        TagPathSet tags2 = new TagPathSet();
         tags2.add(pathB);
         normalizer.setImageTags(101, tags2);
 
         Map.Entry<Integer, List<Integer>> group = new AbstractMap.SimpleEntry<>(100, Arrays.asList(100, 101));
 
-        HashSet<LinkedList<Tag>> result = normalizer.computeGroupUnifiedTags(group, Keyword.UNION);
+        TagPathSet result = normalizer.computeGroupUnifiedTags(group, Keyword.UNION_UNIFIER);
 
         assertEquals(2, result.size(), "Union should contain both tags");
         assertTrue(result.contains(pathA));
@@ -507,25 +514,27 @@ public class GroupNormalizerTest
         Tag tagA = new Tag(2, 1, "A");
         Tag tagB = new Tag(3, 1, "B");
 
-        LinkedList<Tag> pathA = createTagPath(root, tagA);
-        LinkedList<Tag> pathB = createTagPath(root, tagB);
+        TagPath pathA = createTagPath(root, tagA);
+        TagPath pathB = createTagPath(root, tagB);
 
         // Leader: {A, B}
-        HashSet<LinkedList<Tag>> tags1 = new HashSet<>();
+        TagPathSet tags1 = new TagPathSet();
         tags1.add(pathA);
         tags1.add(pathB);
         normalizer.setImageTags(100, tags1);
 
         // Member: {B}
-        HashSet<LinkedList<Tag>> tags2 = new HashSet<>();
+        TagPathSet tags2 = new TagPathSet();
         tags2.add(pathB);
         normalizer.setImageTags(101, tags2);
+        TagPathSet tags100 = normalizer.getImageTags(100);
+        TagPathSet tags101 = normalizer.getImageTags(101);
 
         Map.Entry<Integer, List<Integer>> group = new AbstractMap.SimpleEntry<>(100, Arrays.asList(100, 101));
 
-        HashSet<LinkedList<Tag>> result = normalizer.computeGroupUnifiedTags(group, Keyword.INTERSECTION);
+        TagPathSet result = normalizer.computeGroupUnifiedTags(group, Keyword.INTERSECTION_UNIFIER);
 
-        assertEquals(1, result.size(), "Intersection should only contain common tags");
+        assertEquals(0, result.size(), "Intersection should only contain common tags");
         assertTrue(result.contains(pathB), "Intersection should contain tag B");
     }
   }

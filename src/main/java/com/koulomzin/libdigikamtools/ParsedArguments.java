@@ -5,7 +5,7 @@ import java.util.Arrays;
 class ParsedArguments
   {
     private       String[]                     args         = null;
-    private       RecursiveParser.SelectClause selectClause = null;
+    private       RecursiveParser.SelectGroupsClause selectClause = null;
     private       RecursiveParser.ActionClause actionClause = null;
 
     private String dbPath = null;
@@ -17,13 +17,14 @@ class ParsedArguments
         dbPath = recursiveParser.argll.consume();
 
         if (recursiveParser.argll.matchesFirst(Keyword.SELECT))
-          selectClause =  recursiveParser.new SelectClause();
+          selectClause =  recursiveParser.new SelectGroupsClause();
         actionClause =  recursiveParser.new ActionClause();
+
       }
 
     // the rest are basically convenience methods to extract info from the
     // abstract tree contained in ParsedArguments
-    public RecursiveParser.SelectClause getSelectClause() {return selectClause;}
+    public RecursiveParser.SelectGroupsClause getSelectClause() {return selectClause;}
     public RecursiveParser.ActionClause getActionClause() {return actionClause;}
     String getDbPath() {return dbPath;}
 
@@ -65,7 +66,7 @@ class ParsedArguments
     String getExtensions()
       {
         String extensions = null;
-        if (getLeaderSelector() == Keyword.EXTENSION)
+        if (getLeaderSelector() == Keyword.EXTENSION_LEADER_SELECTOR)
           {
             extensions = actionClause.getLeaderSelectedClause().getByExtClause().getExtensions();
           }
