@@ -7,13 +7,14 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -163,7 +164,7 @@ public class GroupNormalizer
      * @throws SQLException If there is a database error.
      */
     @SuppressWarnings ("unused")
-    public Map<Integer, List<Integer>> getSelectGroups(ParsedArguments parsedArgs) throws SQLException
+     Map<Integer, List<Integer>> getSelectGroups(ParsedArguments parsedArgs) throws SQLException
       { //Note: the approach here is a  bit brute force, getting all the groups, then winnowing them down.
         //It is probably possible to do at least some of this in the query.
         //RecursiveParser.SelectClause selectClause = parsedArgs.parsedArgs.getSelectClause();
@@ -176,7 +177,7 @@ public class GroupNormalizer
         String                      album     = parsedArgs.getAlbum();
         RangeInt                    sizeRange = parsedArgs.getSizeRange();
 
-        if (album != null && album.length() > 0)
+        if (album != null && !album.isEmpty())
           { groups = filterGroupsByAlbum(groups, album);
           }
         if (sizeRange != null)
@@ -194,21 +195,30 @@ public class GroupNormalizer
      * Retrieves the creation date for a specific image.
      *
      * @param imageId The ID of the image.
-     * @return The creation date as a Unix timestamp, or -1 if not found.
+     * @return The creation date as a milliseconds of epoch, or -1 if not found. Assumes Zulu.
      */
     protected long getImageCreationDate(int imageId) throws SQLException
       {
         String query = "SELECT creationDate FROM ImageInformation WHERE imageId = ?";
+        String date = null;
         try (PreparedStatement stmt = connection.prepareStatement(query))
-          {
-            stmt.setInt(1, imageId);
-            try (ResultSet rs = stmt.executeQuery())
-              {
-                if (rs.next())
-                  {
-                    return rs.getLong("creationDate");
-                  }
-              }
+          { stmt.setInt(1, imageId);
+            ResultSet rs = stmt.executeQuery();
+            if (rs.next())
+                { date        = rs.getString("creationDate");
+                  Instant instant     = Instant.parse(date + "Z"); // Append 'Z' to indicate UTC
+                  long   epochMillis = instant.toEpochMilli();
+                  return epochMillis;
+                }
+
+          }
+        catch (DateTimeParseException e)
+          { output("Error parsing creation date "+date+" for image " + imageId + ": " + e.getMessage());
+            throw new SQLException("Error parsing creation date: " + e.getMessage());
+          }
+        catch (SQLException e)
+          { output("Error retrieving creation date for image " + imageId + ": " + e.getMessage());
+            throw new SQLException("Error retrieving creation date: " + e.getMessage());
           }
         return -1;
       }
@@ -230,8 +240,7 @@ public class GroupNormalizer
       {
         String query = "SELECT name, fileSize FROM Images WHERE id = ?";
         try (PreparedStatement pstmt = connection.prepareStatement(query))
-          {
-            pstmt.setInt(1, imageId);
+          {  pstmt.setInt(1, imageId);
             try (ResultSet rs = pstmt.executeQuery())
               {
                 if (rs.next())
@@ -256,94 +265,37 @@ public class GroupNormalizer
      * The LinkedList of contains the tags in descending order from root down to the leaf.
      * @throws SQLException If there is a database error.
      */
-    protected  TagPathSet getImageTags(int imageId) throws SQLException
-      { // Get tag paths for all tags associated with the image.
-         //Thank you Gemni:
-        String query =  "WITH RECURSIVE TagPath AS ("
-                      +"    -- 1. ANCHOR: The Leaf Node (Start of the path)"
-                      +"    SELECT "
-                      +"        i.name AS ImageName,"
-                      +"        i.id AS ImageId,"
-                      +"        t.name AS TagName,"
-                      +"        t.id AS TagId,"
-                      +"        t.pid AS ParentId,"
-                      +"        0 AS PathOrder,       -- Leaf starts at 0"
-                      +"        t.id AS LeafId        -- Grouping identifier"
-                      +"    FROM Images i"
-                      +"    JOIN ImageTags it ON i.id = it.imageid"
-                      +"    JOIN Tags t ON it.tagid = t.id"
-                      +"    WHERE i.id = ? 	-- <--- REPLACE with your Image.id"
-                      +"      AND t.id NOT IN ("
-                      +"          SELECT tagid FROM TagProperties WHERE property = 'internalTag'"
-                      +"      )"
-                      +"    UNION ALL"
-                      +"    -- 2. RECURSIVE STEP: The Parent Node (Ascending the path)"
-                      +"    SELECT "
-                      +"        tp.ImageName,"
-                      +"        tp.ImageId,"
-                      +"        parent.name AS TagName,"
-                      +"        parent.id AS TagId,"
-                      +"        parent.pid AS ParentId,"
-                      +"        tp.PathOrder + 1,      -- Count increases as we go UP the tree"
-                      +"        tp.LeafId"
-                      +"    FROM TagPath tp"
-                      +"    JOIN Tags parent ON tp.ParentId = parent.id"
-                      +"    WHERE parent.id NOT IN ("
-                      +"        SELECT tagid FROM TagProperties WHERE property = 'internalTag'"
-                      +"    )"
-                      +")"
-                      +"-- 3. FINAL SELECTION: Sort DESC to put the highest number (Root) first"
-                      +"SELECT "
-                      +"    ImageName, "
-                      +"    ImageId, "
-                      +"    TagName, "
-                      +"    TagId, "
-                      +"    ParentId "
-                      +"FROM TagPath"
-                      +"ORDER BY LeafId, PathOrder ASC;"
-                      ;
-              // result set looks like this:
-              //
-              // ImageName    ImageId     TagName     TagId       ParentId
-              // 27429xxx.CR2	   496	    Runnymede	    31	          30
-              // 27429xxx.CR2	   496	    Cotswolds	    30	          29
-              // 27429xxx.CR2	   496	    UK	          29	          26
-              // 27429xxx.CR2	   496	    Place	        26	          0   /place/Uk/Cotswolds/Runnymede
-              // 27429xxx.CR2	   496	    Guildford	    32	          30
-              // 27429xxx.CR2	   496	    Cotswolds	    30	          29
-              // 27429xxx.CR2	   496	    UK	          29	          26
-              // 27429xxx.CR2	   496	    Place	        26	          0    /place/Uk/Cotswolds/Guildford
-              // 27429xxx.CR2	   496	    Painswick	    33	          30
-              // 27429xxx.CR2	   496	    Cotswolds	    30	          29
-              // 27429xxx.CR2	   496	    UK	          29	          26
-              // 27429xxx.CR2	   496	    Place	        26	          0   /place/Uk/Cotswolds/Painswick
 
-        TagPathSet tagPathSet = new TagPathSet();
+    protected  TagSet getImageTags(int imageId) throws SQLException
+      { String imageTagsQuery =
+            "SELECT T.id as TagId, T.name as TagName, T.pid as ParentId"+
+            "FROM Tags T"+
+            "JOIN ImageTags IT ON T.id = IT.tagid"+
+            "WHERE IT.imageid = ?"+
+            "AND t.id NOT IN "+
+            "   ( SELECT tagid FROM TagProperties WHERE property = 'internalTag')";
+          //      result looks like:
+          //        TagId	TagName	  ParentId
+          //        30	  Cotswolds	29
+          //        31	  Runnymede	30
+          //        32	  Guildford	30
+          //        33	  Painswick	30
 
-        try (PreparedStatement pstmt = connection.prepareStatement(query))
+        TagSet tagSet = new TagSet();
+        try (PreparedStatement pstmt = connection.prepareStatement(imageTagsQuery))
           { pstmt.setInt(1, imageId);
             ResultSet rs = pstmt.executeQuery();
-            LinkedList<Tag> tagPathTags = new LinkedList<>(); // will hold all tags of path
             while  (rs.next()) // consume all the tags in all the path segments
               { Tag t = new Tag(rs.getInt("TagId"),
                                 rs.getInt("Parentid"),
                                 rs.getString("TagName"));
 
-                tagPathTags.addLast(t); //accumulate tags to path tail.
-                output(rs.getString("ImageName") + ": added tag to path: " + t);
-                if (rs.getInt("ParentId") == 0 //reached top of path
-                    &&
-                    !tagPathTags.isEmpty()//should never happen??
-                    )
-                  { TagPath tp = new TagPath(tagPathTags);
-                    tagPathSet.add(tp);
-                    output(rs.getString("ImageName") + ": added tag path: " + tp +" to tag paths set.");
-                    tagPathTags.clear();
-                  }
+                tagSet.union(t); //accumulate tags
+                output(rs.getString("ImageName") + ": added tag to set: " + t);
               }
 
           }
-        return tagPathSet;
+        return tagSet;
       }
 
 
@@ -356,7 +308,7 @@ public class GroupNormalizer
      * @return The ID of the new leader; -1 if unable to find one.
      * @throws SQLException If there is a database error.
      */
-    protected int getNewLeader(List<Integer> group,
+     int getNewLeader(List<Integer> group,
                               ParsedArguments parsedArguments)
     throws SQLException, IllegalStateException
       {
@@ -370,8 +322,7 @@ public class GroupNormalizer
               newLeader = getNewLeaderByFileSize(group, leaderSelectKeyword);
               break;
             case EXTENSION_LEADER_SELECTOR:
-              String extensions = "";
-              extensions = parsedArguments.getAlbum();
+              String extensions = parsedArguments.getExtensions();
               List<String> extList = Arrays.asList(extensions.split(","));
               newLeader = getNewLeaderByExtension(group,extList);
         }
@@ -396,6 +347,7 @@ public class GroupNormalizer
           { case NEWEST_LEADER_SELECTOR:
               { for (int imageId : group)
                   { long creationDate = getImageCreationDate(imageId);
+                    output(String.format("[%d]:age=%d",imageId,creationDate));
                     if (creationDate != -1 //only consider valid dates
                         &&
                         creationDate > latestDate) // new latest date
@@ -408,6 +360,7 @@ public class GroupNormalizer
             case OLDEST_LEADER_SELECTOR:
               { for (int imageId : group)
                   { long creationDate = getImageCreationDate(imageId);
+                    output(String.format("[%d]:age=%d",imageId,creationDate));
                     if (creationDate != -1 //only consider valid dates
                         &&
                         creationDate < earliestDate) // new latest date
@@ -445,7 +398,7 @@ public class GroupNormalizer
                 for (int imageId : group)
                   { ImageInfo info = getImageInfo(imageId);//from Images table
                     if (info != null)
-                      { output(String.format("  %s: %d",info.name,info.size));
+                      { output(String.format("[%d]%s.size = %d",imageId,info.name,info.size));
                         if (info.size < smallestSize)
                           { smallestSize = info.size;
                             newLeaderName = info.name;
@@ -453,7 +406,7 @@ public class GroupNormalizer
                           }
                       }
                   }
-                output(String.format("selected: %s (%d)",newLeaderName,smallestSize));
+                output(String.format("selected: [%d]%s (%d)",newLeader,newLeaderName,smallestSize));
                 break;
               }
             case LARGEST_LEADER_SELECTOR:
@@ -780,7 +733,7 @@ public class GroupNormalizer
                     modifiedGroups++;
                   }
                 else
-                  { output("New leader should be same as old; do nothing.");
+                  { output("New leader would be same as old; do nothing.");
                   }
               } catch (SQLException e)
               {
@@ -912,7 +865,7 @@ public class GroupNormalizer
           {
             return;
           }
-        TagPathSet unifiedTags = computeUnifiedTags(groups, parsedArgs);
+        TagSet unifiedTags = computeUnifiedTags(groups, parsedArgs);
         // remember, group = {leaderImageId, [memberImageIds]}
         // for each image of a group :
         //    remove all tags (not in unifiedTags?) associated with Image from ImageTags
@@ -940,26 +893,25 @@ public class GroupNormalizer
      *                    the tag tree defined in the Tags table by following parent links.
      * @throws SQLException  If there is a database error.
      */
-    protected void replaceImageTags(int memberImageId, TagPathSet unifiedTags) throws SQLException
+    protected void replaceImageTags(int memberImageId, TagSet unifiedTags) throws SQLException
       {
         String deleteQuery = "DELETE FROM ImageTags WHERE imageid = ?";
+        String insertQuery = "INSERT INTO ImageTags (imageid, tagid) VALUES (?, ?)";
         connection.setAutoCommit(false);
-        try (PreparedStatement deleteStmt = connection.prepareStatement(deleteQuery);
-             ResultSet deleted = deleteStmt.executeQuery();)
-          { String insertQuery = "INSERT INTO ImageTags (imageid, tagid) VALUES (?, ?)";
-            try (PreparedStatement insertStmt = connection.prepareStatement(insertQuery);
-                 ResultSet inserted = insertStmt.executeQuery();)
-              { for (TagPath tagPath : unifiedTags)
-                  {
-                    insertStmt.setInt(1, memberImageId);
-                    insertStmt.setInt(2, tagPath.getLeafTag().id());//todo: make sure "last" is ok
-                    insertStmt.addBatch();
-                    output("Adding tag path: " + tagPath);
-                  }
-                insertStmt.executeBatch();
-              }
-            connection.commit();//one commit per group member image.
-          }
+        try { PreparedStatement deleteStmt = connection.prepareStatement(deleteQuery);
+              deleteStmt.setInt(1, memberImageId);
+              ResultSet deleted = deleteStmt.executeQuery();
+              PreparedStatement insertStmt = connection.prepareStatement(insertQuery);
+              //ResultSet inserted = insertStmt.executeQuery();
+              for (Tag tag : unifiedTags)
+                { insertStmt.setInt(1, memberImageId);
+                  insertStmt.setInt(2, tag.id());
+                  insertStmt.addBatch();
+                  output("Adding tag: " + tag+" to image " + memberImageId);
+                }
+              insertStmt.executeBatch();
+              connection.commit();//one commit per  image.
+           }
         catch (SQLException e)
           { connection.rollback();
             throw e;
@@ -969,16 +921,17 @@ public class GroupNormalizer
           }
       }
 
+
     /**
      * Computes the unified tags for a group.
      *
     */
-    protected  TagPathSet computeUnifiedTags(Map<Integer, List<Integer>> groups,
+    protected  TagSet computeUnifiedTags(Map<Integer, List<Integer>> groups,
                                                          ParsedArguments parsedArgs)
                                                          throws SQLException
       {
         Keyword  keyword = parsedArgs.getUnifyBy();
-        TagPathSet unifiedTags = null;
+        TagSet unifiedTags = null;
         if (keyword == null)
           {throw new IllegalArgumentException("No tag keyword specified for unifyTags");}
         for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
@@ -987,10 +940,10 @@ public class GroupNormalizer
           } // end of loop over all groups
         return unifiedTags;
     }
-    TagPathSet computeGroupUnifiedTags(Map.Entry<Integer, List<Integer>> group,
+    TagSet computeGroupUnifiedTags(Map.Entry<Integer, List<Integer>> group,
                                        Keyword keyword)
                                       throws SQLException
-      { TagPathSet unifiedTags = new TagPathSet();
+      { TagSet unifiedTags;
         // if "LEADER", return the leader tag as the unified tags.
         int leader = group.getKey();
         output("Leader: "+leader);
@@ -1002,27 +955,20 @@ public class GroupNormalizer
         else
          // return union or intersection of all tags as unified tags
          for (int memberImageId : group.getValue())
-          { //
-            //for each group member image, get the all the tag paths.
-            TagPathSet tagPaths = getImageTags(memberImageId);
-            for (TagPath tagPath : tagPaths)
-              {
-                switch (keyword)
-                  {
-                    case UNION_UNIFIER:
-                      unifiedTags.union(tagPath); //add any missing
-                      break;
-
-                    case INTERSECTION_UNIFIER                    :
-                      unifiedTags.intersect(tagPath);// keep only what is in intersection
-                      break;
-
-                    default:
-                      throw new IllegalArgumentException("Unknown tag selector: "
-                                                         + keyword + " in unifyTags");
-                  }
-              }//end of loop over all tag paths for this group member image.
+          { //for each group member image, get the all the tags.
+            TagSet tagSet = getImageTags(memberImageId);
+            switch (keyword)
+              { case UNION_UNIFIER:
+                  unifiedTags.union(tagSet); //add any missing
+                  break;
+                case INTERSECTION_UNIFIER                    :
+                  unifiedTags.intersect(tagSet);// keep only what is in intersection
+                  break;
+                default:
+                  throw new IllegalArgumentException("Unknown tag selector: "
+                                                   + keyword + " in unifyTags");
+              }
           } //end of loop over all group member images
-        return unifiedTags;
+       return unifiedTags;
       }
   }

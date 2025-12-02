@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach; // FIX: Correct annotation for setup be
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 // FIX: Removed unused and incorrect imports for clarity
 
@@ -26,101 +27,100 @@ public class TestTag
     tag4 = new Tag(4, 1, "TagD");  // TagA/TagD
   }
 
-  public TagPath pathMaker(String...  names)
-    { Tag[] tagArray = new Tag[names.length];
-      int i = 0;
-      int pid = 0;
-      for (String name : names)
-        { i++;
-          tagArray[i] = new Tag(i, pid, name);
-          pid = i;
-        }
-      return new TagPath(tagArray);
-    }
-
-
   @Test
   public void testMakeTagSet()
     { // Because setUp() runs before this, tag1 and tag2 are guaranteed to be initialized.
-      TagPath tp = new TagPath(root, tag2);
-      assertTrue(tp.toString().contains(root.name()));
-      assertTrue(tp.path.contains(tag2.name()));
+      TagSet tagSet = new TagSet(root, tag2);
+      assertTrue(tagSet.contains(root));
+      assertTrue(tagSet.contains(tag2));
+      assertFalse(tagSet.contains(tag3));
     }
+
 
 
   @Test
   public void testIntersection_noOverlap()
-    { TagPath tpR23 = new TagPath(root, tag2, tag3);
-      TagPath tpR34 = new TagPath(root, tag3, tag4);
-      TagPath tpR24 = new TagPath(root, tag2, tag4);
-      TagPathSet tpsR23_R34 = new TagPathSet(tpR23,tpR24);
-      //TagPathSet tps123_134 = new TagPathSet();
-      TagPathSet tps134 = new TagPathSet(tpR34);
-      tps134.intersect(tpsR23_R34);
-      assertEquals(0,tps134.size());
+    { TagSet tagSetA = new TagSet(root, tag2);
+      TagSet tagSetB = new TagSet(tag3, tag4);
+      tagSetA.intersect(tagSetB);
+      assertEquals(0,tagSetA.size());
+      assertEquals(2,tagSetB.size());
     }
 
   @Test
   public void testIntersection_withIdenticalSets()
-    { TagPath tpR23 = new TagPath(root, tag2, tag3);
-      TagPath tp234 = new TagPath(tag2, tag3, tag4);
-      TagPath tpR34 = new TagPath(root, tag3, tag4);
-      TagPathSet tps123_234 = new TagPathSet(tpR23,tp234);
-      tps123_234.intersect(tps123_234);
-      assertEquals(2,tps123_234.size());
-
+    { TagSet tagSetA = new TagSet(root, tag2, tag3);
+      TagSet tagSetB = new TagSet(root, tag2, tag3);
+      tagSetA.intersect(tagSetB);
+      assertEquals(3,tagSetA.size());
     }
+
+    @Test
+    public void testIntersection_withOverlap()
+      {
+        TagSet tagSetA = new TagSet(root, tag2, tag3);
+        TagSet tagSetB = new TagSet(tag2, tag3, tag4);
+        tagSetA.intersect(tagSetB);
+        assertEquals(2,tagSetA.size());
+        assertTrue(tagSetA.toString().contains(tag2.toString()));
+        assertTrue(tagSetA.toString().contains(tag3.toString()));
+        assertFalse(tagSetA.toString().contains(tag4.toString()));
+        assertFalse(tagSetA.toString().contains(root.toString()));
+      }
+    @Test
+    public void testIntersection_withEmptySet()
+      { TagSet tagSetA = new TagSet(root, tag2, tag3);
+        TagSet tagSetB = new TagSet();
+        TagSet tagSetC = new TagSet(root, tag2, tag3);
+        tagSetA.intersect(tagSetB);
+        assertFalse(tagSetA.contains(root));
+        assertFalse(tagSetA.contains(tag2));
+        assertFalse(tagSetA.contains(tag3));
+        assertEquals(0,tagSetA.size());
+        assertEquals(0,tagSetB.size());
+        tagSetB.intersect(tagSetC);
+        assertEquals(0,tagSetB.size());
+        assertEquals(3,tagSetC.size());
+
+      }
+
 
   @Test
   public void testUnion_withOverlap()
-    { TagPath tpR23 = new TagPath(root, tag2, tag3);
-      TagPath tp234 = new TagPath(tag2, tag3, tag4);
-      TagPath tpR34 = new TagPath(root, tag3, tag4);
-      TagPathSet tps123_234 = new TagPathSet(tpR23,tp234);
-      TagPathSet tps123_134 = new TagPathSet(tpR23,tpR34);
-      TagPathSet tps234_134 = new TagPathSet(tp234,tpR34);
-      TagPathSet x = new TagPathSet();
-      assertEquals(0, x.size());
-      x.union(tps123_134);
-      assertEquals(2,x.size());
-      assertTrue(x.toString().contains(tpR23.toString()));
-      assertTrue(x.toString().contains(tpR34.toString()));
+    { TagSet tagSetA = new TagSet(root, tag2, tag3);
+      TagSet tagSetB = new TagSet(tag2, tag3, tag4);
+
+      assertEquals(3,tagSetA.size());
+      tagSetA.union(tagSetB);
+      assertEquals(4,tagSetA.size());
+      assertTrue(tagSetA.contains(root));
+      assertTrue(tagSetA.contains(tag2));
+      assertTrue(tagSetA.contains(tag3));
+      assertTrue(tagSetA.contains(tag4));
+      assertTrue(tagSetA.toString().contains(root.toString()));
+      assertTrue(tagSetA.toString().contains(tag2.toString()));
+      assertTrue(tagSetA.toString().contains(tag4.toString()));
     }
 
   @Test
   public void testUnion_noOverlap()
-    { TagPath tpR23 = new TagPath(root, tag2, tag3);
-      TagPath tp234 = new TagPath(tag2, tag3, tag4);
-      TagPath tpR34 = new TagPath(root, tag3, tag4);
-      TagPathSet tps123_234 = new TagPathSet(tpR23,tp234);
-      TagPathSet tps134 = new TagPathSet(tpR34);
-      tps134.union(tps123_234);
-      assertEquals(3,tps134.size());
-      assertTrue(tps134.toString().contains(tpR23.toString()));
-      assertTrue(tps134.toString().contains(tpR34.toString()));
-      assertTrue(tps134.toString().contains(tp234.toString()));
+    { TagSet tagSetA = new TagSet(root, tag2);
+      TagSet tagSetB = new TagSet(tag3, tag4);
+      tagSetA.union(tagSetB);
+      assertEquals(4,tagSetA.size());
+      assertTrue(tagSetA.contains(root));
+      assertTrue(tagSetA.contains(tag2));
+      assertTrue(tagSetA.contains(tag3));
+      assertTrue(tagSetA.contains(tag4));
+
+      assertTrue(tagSetA.toString().contains(tag4.toString()));
+      assertTrue(tagSetA.toString().contains(root.toString()));
+      assertTrue(tagSetA.toString().contains(tag2.toString()));
+      assertTrue(tagSetA.toString().contains(tag3.toString()));
+
+
     }
 
-  @Test
-  public void testIntersection_withOverlap()
-    {
-      TagPath tpR23 = new TagPath(root, tag2, tag3);
-      TagPath tp234 = new TagPath(tag2, tag3, tag4);
-      TagPath tpR34 = new TagPath(root, tag3, tag4);
-      TagPathSet tps123_234 = new TagPathSet(tpR23,tp234);
-      TagPathSet tps123_134 = new TagPathSet(tpR23,tpR34);
-      TagPathSet tps234_134 = new TagPathSet(tp234,tpR34);
-      TagPathSet x = new TagPathSet();
-      assertEquals(0, x.size());
-      x.union(tps123_134);
-      assertTrue(x.toString().contains(tpR23.toString()));
-      assertTrue(x.toString().contains(tpR34.toString()));
-      x.intersect(tps123_134);
-      assertTrue(x.toString().contains(tpR23.toString()));
-      assertTrue(x.toString().contains(tpR34.toString()));
-      x.intersect(tps234_134);
-      assertTrue(x.toString().contains(tpR34.toString()));
-      assertTrue( ! x.toString().contains(tpR23.toString()));
-    }
+
 
 }
