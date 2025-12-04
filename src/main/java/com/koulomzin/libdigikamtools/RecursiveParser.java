@@ -118,16 +118,16 @@ public class RecursiveParser
             else if (argll.matchesFirst(Keyword.EXTENSION_LEADER_SELECTOR))
                 byExtClause = new ByExtClause();
             else
-              { throw new IllegalArgumentException("'" +Keyword.LEADER_SELECTED_BY.keywordText
+              { throw new IllegalArgumentException("'" +Keyword.LEADER_SELECTED_BY.text
                                                    +"' not followed by "
-                                                   +Keyword.AGE_LEADER_SELECTOR.keywordText+" or "
-                                                   +Keyword.SIZE_LEADER_SELECTOR.keywordText+" or "
-                                                   +Keyword.EXTENSION_LEADER_SELECTOR.keywordText
+                                                   +Keyword.AGE_LEADER_SELECTOR.text +" or "
+                                                   +Keyword.SIZE_LEADER_SELECTOR.text +" or "
+                                                   +Keyword.EXTENSION_LEADER_SELECTOR.text
                                                    +"\n"+ argll);
               }
           }
         public String toString()
-          { return Keyword.LEADER_SELECTED_BY.keywordText
+          { return Keyword.LEADER_SELECTED_BY.text
                           +"= [["+ byAgeClause+"]"
                           + "["+bySizeClause+"]"
                           + "["+byExtClause+"]]";
@@ -148,19 +148,19 @@ public class RecursiveParser
         private final Keyword byAge;
         public ByAgeClause()
           { String[] parts = argll.require(Keyword.AGE_LEADER_SELECTOR).consume().split("=");
-            if (parts[1].startsWith(Keyword.OLDEST_LEADER_SELECTOR.uniquePrefix))
+            if (parts[1].startsWith(Keyword.OLDEST_LEADER_SELECTOR.prefix))
               byAge = Keyword.OLDEST_LEADER_SELECTOR;
             else
-            if (parts[1].startsWith(Keyword.NEWEST_LEADER_SELECTOR.uniquePrefix))
+            if (parts[1].startsWith(Keyword.NEWEST_LEADER_SELECTOR.prefix))
               byAge = Keyword.NEWEST_LEADER_SELECTOR;
             else
               throw new IllegalArgumentException( parts[1] + "is not one of "
-                                                  +Keyword.OLDEST_LEADER_SELECTOR.keywordText
-                                                 +" or "+Keyword.NEWEST_LEADER_SELECTOR.keywordText
+                                                  +Keyword.OLDEST_LEADER_SELECTOR.text
+                                                 +" or "+Keyword.NEWEST_LEADER_SELECTOR.text
                                                  +"\n"+argll);
           }
         public String toString()
-          { return keyword.keywordText  +"="+byAge.keywordText; }
+          { return keyword.text +"="+byAge.text; }
       }
 
 
@@ -181,18 +181,18 @@ public class RecursiveParser
           { String[] parts = argll.require(Keyword.SIZE_LEADER_SELECTOR).consume().split("=");
             if (parts.length < 2)
               throw new IllegalArgumentException("Size without =xxxx");
-            if (parts[1].startsWith(Keyword.LARGEST_LEADER_SELECTOR.uniquePrefix))
+            if (parts[1].startsWith(Keyword.LARGEST_LEADER_SELECTOR.prefix))
               bySize = Keyword.LARGEST_LEADER_SELECTOR;
-            else if (parts[1].startsWith(Keyword.SMALLEST_LEADER_SELECTOR.uniquePrefix))
+            else if (parts[1].startsWith(Keyword.SMALLEST_LEADER_SELECTOR.prefix))
               bySize = Keyword.SMALLEST_LEADER_SELECTOR;
             else
               throw new IllegalArgumentException(parts[1] + "is not one of "
-                                                 + Keyword.LARGEST_LEADER_SELECTOR.keywordText
-                                                 + " or " + Keyword.SMALLEST_LEADER_SELECTOR.keywordText
+                                                 + Keyword.LARGEST_LEADER_SELECTOR.text
+                                                 + " or " + Keyword.SMALLEST_LEADER_SELECTOR.text
                                                  + "\n" + argll);
           }
         public String toString()
-          { return keyword.keywordText  +"="+bySize.keywordText; }
+          { return keyword.text +"="+bySize.text; }
       }
     class ByExtClause
       { final Keyword keyword=Keyword.EXTENSION_LEADER_SELECTOR;
@@ -206,7 +206,7 @@ public class RecursiveParser
             extensions = parts[1];
           }
         public String toString()
-          { return keyword.keywordText  +"= '" + extensions + "'"; }
+          { return keyword.text +"= '" + extensions + "'"; }
 
       }
     class UnifiedByClause
@@ -224,24 +224,24 @@ public class RecursiveParser
           { this.keyword = keyword;
             argll.require(keyword).consume();
             String arg = argll.require(1).getFirst();
-            if (arg.startsWith(Keyword.LEADER_TAG_UNIFIER.uniquePrefix))
+            if (arg.startsWith(Keyword.LEADER_TAG_UNIFIER.prefix))
               unifiedBy = Keyword.LEADER_TAG_UNIFIER;
             else
-            if (arg.startsWith(Keyword.INTERSECTION_UNIFIER.uniquePrefix))
+            if (arg.startsWith(Keyword.INTERSECTION_UNIFIER.prefix))
               unifiedBy = Keyword.INTERSECTION_UNIFIER;
             else
-            if (arg.startsWith(Keyword.UNION_UNIFIER.uniquePrefix))
+            if (arg.startsWith(Keyword.UNION_UNIFIER.prefix))
               unifiedBy = Keyword.UNION_UNIFIER;
             else
               throw new IllegalArgumentException( arg + " is not one of "
-                                                  +Keyword.LEADER_TAG_UNIFIER.keywordText
-                                                  +" or "+Keyword.INTERSECTION_UNIFIER.keywordText
-                                                  +" or "+Keyword.UNION_UNIFIER.keywordText
+                                                  +Keyword.LEADER_TAG_UNIFIER.text
+                                                  +" or "+Keyword.INTERSECTION_UNIFIER.text
+                                                  +" or "+Keyword.UNION_UNIFIER.text
                                                   +"\n"+argll);
             argll.consume();
           }
         public String toString()
-          { return keyword.keywordText  +"="+unifiedBy.keywordText; }
+          { return keyword.text +"="+unifiedBy.text; }
 
       }
 
@@ -260,7 +260,7 @@ public class RecursiveParser
         private AlbumClause albumClause = new AlbumClause("");
 
         public String toString()
-          { return keyword.keywordText+": ["+sizeClause+" , "+albumClause+"]";}
+          { return keyword.text +": ["+sizeClause+" , "+albumClause+"]";}
         /**
          * on entry, "select" is first in argll.  following it can be 'size' or 'album'.
          * consumes 'select' and 'size' or 'album'
@@ -291,7 +291,7 @@ public class RecursiveParser
           }
         AlbumClause(String s)    {path = s;}
         public String toString()
-          { return keyword.keywordText+": ["+path+"] ";}
+          { return keyword.text +": ["+path+"] ";}
       }
     class SizeClause
       { int min = 0;
@@ -325,7 +325,7 @@ public class RecursiveParser
         public RangeInt getRangeInt() {return range;}
 
         public String toString() {return String.format("%s: [min=%d,max=%d]",
-                                        keyword.keywordText,min,max);}
+                                                       keyword.text, min, max);}
       }
     /**
      * Helper method to check if the code is being run by a JUnit test.

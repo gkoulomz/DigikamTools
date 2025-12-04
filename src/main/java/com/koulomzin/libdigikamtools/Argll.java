@@ -2,7 +2,6 @@ package com.koulomzin.libdigikamtools;
 
 import java.util.Arrays;
 import java.util.LinkedList;
-import com.koulomzin.libdigikamtools.Keyword;
 
 /**
  * Encapsulates the argument list.
@@ -33,7 +32,7 @@ class Argll
         if (!keyword.matches(argList.getFirst()))
           {
             System.err.println(this);
-            throw new IllegalArgumentException("Expecting " + keyword.keywordText + " but got '" + argList.getFirst() + "'");
+            throw new IllegalArgumentException("Expecting " + keyword.text + " but got '" + argList.getFirst() + "'");
           }
         return this;
       }

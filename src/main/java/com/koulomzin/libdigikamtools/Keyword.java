@@ -48,14 +48,14 @@ public enum Keyword
     boolean matches(String value)
       {
         if (value == null || value.isEmpty())
-          throw new IllegalArgumentException("expected " + keywordText + "  is null or empty");
+          throw new IllegalArgumentException("expected " + text + "  is null or empty");
         String lcValue = value.toLowerCase();
-        return (lcValue.startsWith(uniquePrefix));
+        return (lcValue.startsWith(prefix));
       }
-    final String keywordText, uniquePrefix;
+    final String text, prefix;
     Keyword(String keywordText, String uniquePrefix)
       {
-        this.keywordText = keywordText.toLowerCase();
-        this.uniquePrefix = uniquePrefix.toLowerCase();
+        this.text = keywordText.toLowerCase();
+        this.prefix = uniquePrefix.toLowerCase();
       }
   }

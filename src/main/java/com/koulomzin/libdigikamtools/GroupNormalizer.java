@@ -159,12 +159,12 @@ public class GroupNormalizer
     /**
      * Scans the all groups in db and selects those which match the selection criteria.
      *
-     * @param parsedArgs Contains selection criteria
-     * @return Only those groups which match the selection criteria.
+     * @param parsedArgs Contains selection criteria.  Currently selection criteria can include
+     *                   group size and/or album sub tree.
+     * @return Only those groups which match all selection criteria.
      * @throws SQLException If there is a database error.
      */
-    @SuppressWarnings ("unused")
-     Map<Integer, List<Integer>> getSelectGroups(ParsedArguments parsedArgs) throws SQLException
+       Map<Integer, List<Integer>> getSelectGroups(ParsedArguments parsedArgs) throws SQLException
       { //Note: the approach here is a  bit brute force, getting all the groups, then winnowing them down.
         //It is probably possible to do at least some of this in the query.
         //RecursiveParser.SelectClause selectClause = parsedArgs.parsedArgs.getSelectClause();
@@ -181,13 +181,12 @@ public class GroupNormalizer
           { groups = filterGroupsByAlbum(groups, album);
           }
         if (sizeRange != null)
-          { groups = filterGroupsBySize(groups, sizeRange);//todo: make one routine to filter by album & size?
+          { groups = filterGroupsBySize(groups, sizeRange);
           }
         if (groups.isEmpty())
               { output("WARNING: No groups were found that match the selection criteria");
               }
-        else
-          output(String.format("%d groupls matching criteria found.",groups.size()));
+
         return groups;
       }
 
@@ -268,11 +267,11 @@ public class GroupNormalizer
 
     protected  TagSet getImageTags(int imageId) throws SQLException
       { String imageTagsQuery =
-            "SELECT T.id as TagId, T.name as TagName, T.pid as ParentId"+
-            "FROM Tags T"+
-            "JOIN ImageTags IT ON T.id = IT.tagid"+
-            "WHERE IT.imageid = ?"+
-            "AND t.id NOT IN "+
+            "SELECT T.id as TagId, T.name as TagName, T.pid as ParentId "+
+            " FROM Tags T "+
+            " JOIN ImageTags IT ON T.id = IT.tagid"+
+            " WHERE IT.imageid = ?"+
+            " AND t.id NOT IN "+
             "   ( SELECT tagid FROM TagProperties WHERE property = 'internalTag')";
           //      result looks like:
           //        TagId	TagName	  ParentId
@@ -282,6 +281,7 @@ public class GroupNormalizer
           //        33	  Painswick	30
 
         TagSet tagSet = new TagSet();
+        int addCount = 0;
         try (PreparedStatement pstmt = connection.prepareStatement(imageTagsQuery))
           { pstmt.setInt(1, imageId);
             ResultSet rs = pstmt.executeQuery();
@@ -291,10 +291,11 @@ public class GroupNormalizer
                                 rs.getString("TagName"));
 
                 tagSet.union(t); //accumulate tags
-                output(rs.getString("ImageName") + ": added tag to set: " + t);
+                addCount++;
+                //output(String.format("Added tag %s to imageId %d",t,imageId));
               }
-
           }
+        //output(String.format("added total of %d tags to image %d",addCount,imageId));
         return tagSet;
       }
 
@@ -416,7 +417,7 @@ public class GroupNormalizer
                 for (int imageId : group)
                   { ImageInfo info = getImageInfo(imageId);
                     if (info != null)
-                      { output(String.format("  %s: %d",info.name,info.size));
+                      { output(String.format("  [%d]%s: %d",imageId,info.name,info.size));
                         if (info.size > largestSize)
                           { largestSize = info.size;
                             newLeader = imageId;
@@ -718,18 +719,19 @@ public class GroupNormalizer
      * @param groups     the selected groups, passed as a map of group leaders to members.
      * @param parsedArgs The parsed command-line arguments.
      */
-    void replaceLeaderOfAllGroups(Map<Integer, List<Integer>> groups,
+    void replaceLeaderOfAllGroups(Map<Integer, List<Integer>> groups,//Map (leader -> listOfMembers); all are member id's
                                   ParsedArguments parsedArgs)
       { int modifiedGroups = 0;
-        RecursiveParser.SelectGroupsClause selector = parsedArgs.getSelectClause();
-        for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
-          { int oldLeader = group.getKey();
-            output("Processing group: " + groupToString(group));
+        //RecursiveParser.SelectGroupsClause selector = parsedArgs.getSelectClause();
+        //over all Entry objects of set:
+        for (Map.Entry<Integer, List<Integer>> groupEntry : groups.entrySet()) //over all Entry objects of set
+          { int oldLeader = groupEntry.getKey();
+            output("Processing group: " + groupToString(groupEntry));
             try
-              { int newLeader = getNewLeader(group.getValue(), parsedArgs);
+              { int newLeader = getNewLeader(groupEntry.getValue(), parsedArgs);
                 if (newLeader >=0 && newLeader != oldLeader)
-                  { group = replaceGroupLeader(group, newLeader);
-                    output("Resulting group " + groupToString(group) + " with new leader");
+                  { groupEntry = replaceGroupLeader(groupEntry, newLeader);
+                    output("Resulting group " + groupToString(groupEntry) + " with new leader");
                     modifiedGroups++;
                   }
                 else
@@ -765,20 +767,26 @@ public class GroupNormalizer
             normalizer = new GroupNormalizer(dbPath);
             output("Successfully connected to the database.");
             
+//todo: structure all the following correctly
+
             //RecursiveParser.SelectGroupsClause selectClause = parsedArgs.getSelectClause();
 
-            Map<Integer, List<Integer>> groups = normalizer.getSelectGroups(parsedArgs);
-            output("Found " + groups.size() + " groups");
-            if (groups.isEmpty())
-              { return;}
+            Map<Integer, List<Integer>> selectedGroups = normalizer.getSelectGroups(parsedArgs);
+              // map: leader -> list of groupMembers; were member and leader are imageId's
+            output("Selected " + selectedGroups.size() + " groups");
+            if (selectedGroups.isEmpty())
+              { System.out.println("no groups meet selection criteria");
+                return;}
             if (! parsedArgs.getActionClause().anActionIsDefined())
               { output("Warning: no actions specified.");
                 return;
               }
             if (parsedArgs.getLeaderSelector() != null)
-               { normalizer.replaceLeaderOfAllGroups(groups, parsedArgs);
+               { normalizer.replaceLeaderOfAllGroups(selectedGroups, parsedArgs);
                }
-            normalizer.makeAllTagsTheSame(groups, parsedArgs);
+
+
+            normalizer.unifyAllGroupsTags(selectedGroups, parsedArgs);
 
              //process the actions
 //            if (parsedArgs.getActionClause() != null)
@@ -789,18 +797,18 @@ public class GroupNormalizer
 //                   }
 //                 switch (action)
 //                   { case LEADER_SELECTED_BY:
-//                       normalizer.replaceLeaderOfAllGroups(groups, parsedArgs);
-//                     normalizer.makeAllTagsTheSame(groups, parsedArgs);
+//                       normalizer.replaceLeaderOfAllGroups(selectedGroups, parsedArgs);
+//                     normalizer.makeAllTagsTheSame(selectedGroups, parsedArgs);
 //                       break;
 //                     case LABELS_UNIFIED_BY:
-//                       normalizer.unifyLabels(groups, parsedArgs);
+//                       normalizer.unifyLabels(selectedGroups, parsedArgs);
 //                       break;
 //                     case TAGS_UNIFIED_BY:
-//                       normalizer.unifyTags(groups, parsedArgs);
+//                       normalizer.unifyTags(selectedGroups, parsedArgs);
 //                     default:
 //                       // list
-//                       output("\nList of selected groups");
-//                       GroupNormalizer.listGroups(groups);
+//                       output("\nList of selected selectedGroups");
+//                       GroupNormalizer.listGroups(selectedGroups);
 //                       break;
 //                   }
 //               }
@@ -808,6 +816,7 @@ public class GroupNormalizer
 
           } catch (IllegalArgumentException e)
             { System.err.println("Argument parsing error: " + e.getMessage());
+              e.printStackTrace();
             } catch (SQLException e)
           { // This block is now safe to include, as it will only be reached in a non-test run.
            //fixme: if (!runningJunit)
@@ -843,7 +852,8 @@ public class GroupNormalizer
         throw new IllegalStateException("NYI");
       }
     /**
-     * This method can modify tags of groups of images to
+     * For each group identified by their groups, make the group tags all the same.
+     * This method can modify group member tags in the following ways:
      * <li>Set all members of the group to have the
      * same tags as the leader;</li>
      * <li>Make all tags of the groups
@@ -852,32 +862,33 @@ public class GroupNormalizer
      * <Li>Make all tags of the groups be the union of original tags of the group;</Li>
      * <p>In all cases above, we are talking about "logical" tags, i.e nodes of the tag tree
      * implied by the <code>Tags</code> table.  See the <code>Tags</code> class for more info.
-     * @param groups  List of groups whose tags will be unified.
+     * @param groups  map of groups whose tags will be unified.
      * @param parsedArgs The parsed command-line arguments which contain the selector which
      *                   will be used to unify the tags.
      * @throws SQLException If there is a database error.
      */
-    protected void makeAllTagsTheSame(Map<Integer, List<Integer>>  groups,
+    protected void unifyAllGroupsTags(Map<Integer, List<Integer>>  groups,
                                       ParsedArguments              parsedArgs)
                           throws SQLException
       { Keyword  keyword = parsedArgs.getUnifyBy();
         if (keyword == null) // no tag unification requested.
-          {
-            return;
+          { return;
           }
-        TagSet unifiedTags = computeUnifiedTags(groups, parsedArgs);
-        // remember, group = {leaderImageId, [memberImageIds]}
-        // for each image of a group :
-        //    remove all tags (not in unifiedTags?) associated with Image from ImageTags
-        //    add leaf of each path associated with Image to ImageTags
- 
-        // modify the tags of each group
-        for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
-          { int leaderImageId = group.getKey();
+
+        output(String.format("start Unify tags for %d groups",groups.size()));
+       //Iterate over each entr (containin leader & group) in groups map
+        for (Map.Entry<Integer, List<Integer>> groupEntry : groups.entrySet())
+          { int leaderImageId = groupEntry.getKey();
+            TagSet unifiedTags = computeUnifiedTagsForGoupList(leaderImageId,
+                                                               groupEntry.getValue(),//group members list
+                                                               parsedArgs);
+            output(String.format("      group %d unified tags = [%s]",leaderImageId,unifiedTags));
             // for each image in the groups, re-write it's tags to be the unified tags
-            for (int memberImageId : group.getValue())
-              replaceImageTags(memberImageId, unifiedTags);//transactional
+            for (int memberImageId : groupEntry.getValue())
+            { replaceImageTags(memberImageId, unifiedTags);//transactional
+            }
           }
+        output(String.format("Unified %d groups\n",groups.size()));
       }
 
     /**
@@ -900,20 +911,31 @@ public class GroupNormalizer
         connection.setAutoCommit(false);
         try { PreparedStatement deleteStmt = connection.prepareStatement(deleteQuery);
               deleteStmt.setInt(1, memberImageId);
-              ResultSet deleted = deleteStmt.executeQuery();
+              int deleted = deleteStmt.executeUpdate();
+              output(String.format("     deleted %d tags from group %d",deleted,memberImageId));
               PreparedStatement insertStmt = connection.prepareStatement(insertQuery);
-              //ResultSet inserted = insertStmt.executeQuery();
+
+              String tags = "";
               for (Tag tag : unifiedTags)
                 { insertStmt.setInt(1, memberImageId);
                   insertStmt.setInt(2, tag.id());
                   insertStmt.addBatch();
-                  output("Adding tag: " + tag+" to image " + memberImageId);
+                  if (tags != "")
+                    { tags += ", ";
+                    }
+                  tags += tag.toString();
+                 // output("Adding tag: " + tag+" to image " + memberImageId);
                 }
               insertStmt.executeBatch();
               connection.commit();//one commit per  image.
+              output(String.format("     image %d assigned %d tags: %s",
+                                   memberImageId,
+                                   unifiedTags.size(),
+                                   tags));
            }
         catch (SQLException e)
           { connection.rollback();
+            output("SqlException: "+e.getMessage());
             throw e;
           }
         finally
@@ -923,52 +945,58 @@ public class GroupNormalizer
 
 
     /**
-     * Computes the unified tags for a group.
-     *
+     * Computes the unified tags for a  group.
     */
-    protected  TagSet computeUnifiedTags(Map<Integer, List<Integer>> groups,
-                                                         ParsedArguments parsedArgs)
-                                                         throws SQLException
-      {
+    protected  TagSet computeUnifiedTagsForGoupList(int leader,
+                                                    List<Integer> group, //list of members in group
+                                                    ParsedArguments parsedArgs)
+                                    throws SQLException
+      { TagSet unifiedTags = null;
         Keyword  keyword = parsedArgs.getUnifyBy();
-        TagSet unifiedTags = null;
         if (keyword == null)
           {throw new IllegalArgumentException("No tag keyword specified for unifyTags");}
-        for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
-          { // examines the group and compute unified tags per the keyword
-            unifiedTags = computeGroupUnifiedTags(group, keyword);
-          } // end of loop over all groups
+
+        unifiedTags = computeGroupUnifiedTags(leader, group, keyword);
         return unifiedTags;
     }
-    TagSet computeGroupUnifiedTags(Map.Entry<Integer, List<Integer>> group,
+
+    /**
+     * Computes a group's unified tags.
+     * @param leader The imageId of the group leader
+     * @param group  A list of imageId's for all the members
+     * @param keyword Indicates how unified tags are to be computed.
+     *                Can simply take the leader's tags, or the union of all tags,
+     *                or the intersection of all tags.
+     * @return
+     * @throws SQLException
+     */
+    TagSet computeGroupUnifiedTags(int leader, List<Integer> group,
                                        Keyword keyword)
                                       throws SQLException
-      { TagSet unifiedTags;
-        // if "LEADER", return the leader tag as the unified tags.
-        int leader = group.getKey();
-        output("Leader: "+leader);
-        unifiedTags = getImageTags(leader);
-
-        if (keyword == Keyword.LEADER_TAG_UNIFIER)
-          { return unifiedTags;
+      { TagSet  unifiedTags = getImageTags(leader);//this is sufficient if just want leader tags.
+        output(String.format("group (leader=%d) *current* tags[%s]",leader,unifiedTags));
+        //in the other cases, gotta do some work
+        if (keyword != Keyword.LEADER_TAG_UNIFIER)
+          {// return union or intersection of all tags as unified tags
+            for (int memberImageId : group)
+              { //for each group member image, get the all the tags.
+                TagSet tagSet = getImageTags(memberImageId);
+                output(String.format("         member(%d) curr tags[%s]",memberImageId,tagSet));
+                switch (keyword)
+                  { case UNION_UNIFIER:
+                      unifiedTags.union(tagSet); //add any missing
+                      break;
+                    case INTERSECTION_UNIFIER:
+                      unifiedTags.intersect(tagSet);// keep only what is in intersection
+                      break;
+                    default:
+                      throw new IllegalArgumentException("Unknown tag selector: "
+                                                         + keyword + " in unifyTags");
+                  }
+              } //end of loop over all group member images
           }
-        else
-         // return union or intersection of all tags as unified tags
-         for (int memberImageId : group.getValue())
-          { //for each group member image, get the all the tags.
-            TagSet tagSet = getImageTags(memberImageId);
-            switch (keyword)
-              { case UNION_UNIFIER:
-                  unifiedTags.union(tagSet); //add any missing
-                  break;
-                case INTERSECTION_UNIFIER                    :
-                  unifiedTags.intersect(tagSet);// keep only what is in intersection
-                  break;
-                default:
-                  throw new IllegalArgumentException("Unknown tag selector: "
-                                                   + keyword + " in unifyTags");
-              }
-          } //end of loop over all group member images
+       output(String.format("      (leader=%d) *unified* tags[%s] (selector key: %s).",
+                             leader,unifiedTags,keyword.text ));
        return unifiedTags;
       }
   }
