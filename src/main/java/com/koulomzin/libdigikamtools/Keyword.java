@@ -4,7 +4,7 @@ public enum Keyword
   {
     AGE_LEADER_SELECTOR("age", "age"),
     ALBUM_FILTER("album", "alb"),
-    COUNT_ACTION("count", "cou"),
+    COUNT_GROUPS("count", "cou"),
     /** Selects Leader by extension precedence */
     EXTENSION_LEADER_SELECTOR("extension", "ext"),
     /** A tag/label unification criterion indicating tags/labels for group are intersection
@@ -20,14 +20,15 @@ public enum Keyword
     /** Tag unification criterion make all images have leader's tags */
     LEADER_TAG_UNIFIER("leadertags", "lea"), //todo: not unique
 
+    LIST_GROUPS("listGroups","lis"),//
     /** qualifier for filtering groups by maximum size */
-   MAX(              "maximum",          "max"),
+    MAX(              "maximum",          "max"),
     /** qualifier for filtering groups by minimum size */
-   MIN(              "minimum",          "min"),
+    MIN(              "minimum",          "min"),
     /** A leader selection criterio which picks the newest image file to be leader */
     NEWEST_LEADER_SELECTOR("newest", "new"),
     /** Action selector causes a NO-OP */
-    NONE(             "none",             "non"),
+   // NONE(             "none",             "non"),
     /** A leader selection criterio which picks the oldest image file to be leader */
     OLDEST_LEADER_SELECTOR(           "oldest",           "old"),
     /** Begins a selection criterion */

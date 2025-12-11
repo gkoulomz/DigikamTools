@@ -30,8 +30,7 @@ class Argll
             throw new IllegalArgumentException("Expecting " + keyword + " but arg list is empty");
           }
         if (!keyword.matches(argList.getFirst()))
-          {
-            System.err.println(this);
+          { System.err.println(this);
             throw new IllegalArgumentException("Expecting " + keyword.text + " but got '" + argList.getFirst() + "'");
           }
         return this;
@@ -45,13 +44,13 @@ class Argll
     Argll require(int n)
       {
         if (argList.size() < n)
-          throw new IllegalArgumentException("Argll does not contain the required " + n + " items");
+          throw new IllegalArgumentException("Argument List does not contain the required " + n + " items");
         return this;
       }
     Argll require(int n, String msg)
       {
         if (argList.size() < n)
-          throw new IllegalArgumentException("Argll does not contain the required " + n + " items" +
+          throw new IllegalArgumentException("Argument List  does not contain the required " + n + " items" +
                                              ": " + msg);
         return this;
 

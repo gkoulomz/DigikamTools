@@ -18,6 +18,7 @@ class ParsedArguments
 
         if (recursiveParser.argll.matchesFirst(Keyword.SELECT))
           selectClause =  recursiveParser.new SelectGroupsClause();
+
         actionClause =  recursiveParser.new ActionClause();
 
       }

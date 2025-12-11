@@ -15,6 +15,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.HashSet;
 import java.util.LinkedList;
 
+import static com.koulomzin.libdigikamtools.GroupNormalizer.output;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 
@@ -124,7 +125,52 @@ public class GroupNormalizerTest
           }
       }
 
+
+    @Test
+    public void testMain_empty_command()
+      { output("\ntestMain_empty_command");
+        //for all groups in db, select the smallest file to be group leader
+        String[] args = {testDb };
+        GroupNormalizer.main(args);
+        assertOutputContains("Usage:");
+      }
+
+    @Test
+    public void testMain_invalid_command()
+      { output("\ntestMain_invalid_command");
+        //for all groups in db, select the smallest file to be group leader
+        String[] args = {testDb, "genuflect" };
+        GroupNormalizer.main(args);
+        assertOutputContains("Usage:");
+      }
+    @Test
+    public void testMain_empty_select_command()
+      { output("\ntestMain_empty_select_command");
+        //for all groups in db, select the smallest file to be group leader
+        String[] args = {testDb, "select" };
+        GroupNormalizer.main(args);
+        assertOutputContains("argument parsing error:",
+                             "does not contain the required");
+      }
+
+    @Test
+    public void testMain_List_command()
+      { output("\ntestMain_List_command");
+        //for all groups in db, select the smallest file to be group leader
+        String[] args = {testDb, "List" };
+        GroupNormalizer.main(args);
+        assertOutputContains("selected 13 groups",
+                             "leader: [464] /2006_09_06 - test targets/cr2/img_1257.cr2",
+                             "        [490] /2006_09_06 - test targets/srgb/img_1257.jpg",
+                             "leader: [463] /2006_09_06 - test targets/cr2/img_1256.cr2",
+                             "        [489] /2006_09_06 - test targets/srgb/img_1256.jpg",
+                             "leader: [620] /just2/cr2/img_1251.cr2",
+                             "        [621] /just2/srgb/img_1251.jpg"
+                            );
+      }
+
     // --- GroupLeaderSelector Tests ---
+
 
     @Test
     public void testMain_GroupLeaderSelector_SizeLargest()
@@ -132,7 +178,7 @@ public class GroupNormalizerTest
         //for all groups in db, select the smallest file to be group leader
         String[] args = {testDb, "leader", "size=largest"};
         GroupNormalizer.main(args);
-        assertOutputContains("Selected13 groups",
+        assertOutputContains("Selected 13 groups",
                              "Modified 0 groups");
       }
 
@@ -140,9 +186,10 @@ public class GroupNormalizerTest
     public void testMain_noOp_min_size_0()
       {System.out.println("\ntestMain_noOp_min_size_0");
 
-        String[] args = {testDb, "select", "size","min=0","none"};
+        String[] args = {testDb, "select", "size","min=0","xxx"};
         GroupNormalizer.main(args);
-        assertOutputContains("Selected 13 groups");
+        assertOutputContains("Selected 13 groups",
+                             "Warning: no actions specified");//fixme: error should be "unknown action"
 
       }
 

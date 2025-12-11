@@ -17,9 +17,9 @@ public class RecursiveParser
         private LeaderSelectedByClause  leaderSelectedClause  = null;
         private UnifiedByClause         tagsUnifiedByClause   = null;
         private UnifiedByClause         labelsSelecedByClause = null;
-        private NoneClause              noneClause  = null;
-        private CountClause             countClause = null;
-        public Keyword[] getActions()
+        private ListClause              listClause            = null;
+        private CountClause             countClause           = null;
+        public Keyword[]              getActions()
           {
             return actions;
           }
@@ -27,19 +27,16 @@ public class RecursiveParser
           {
             return leaderSelectedClause;
           }
-        public UnifiedByClause getTagsUnifiedByClause()
+        public UnifiedByClause        getTagsUnifiedByClause()
           {
             return tagsUnifiedByClause;
           }
-        public UnifiedByClause getLabelsSelecedByClause()
+        public UnifiedByClause        getLabelsSelecedByClause()
           {
             return labelsSelecedByClause;
           }
-        public NoneClause getNoneClause()
-          {
-            return noneClause;
-          }
-        public CountClause getCountClause()
+        public ListClause             getListClause()  {return listClause;}
+        public CountClause            getCountClause()
           {
             return countClause;
           }
@@ -56,23 +53,21 @@ public class RecursiveParser
                   {tagsUnifiedByClause = new UnifiedByClause(Keyword.TAGS_UNIFIED_BY);}
                 if (argll.matchesFirst(Keyword.LABELS_UNIFIED_BY))
                   {labelsSelecedByClause = new UnifiedByClause(Keyword.LABELS_UNIFIED_BY);}
-                if (argll.matchesFirst(Keyword.COUNT_ACTION))
+                if (argll.matchesFirst(Keyword.COUNT_GROUPS))
                   {countClause = new CountClause();}
-                if (argll.matchesFirst(Keyword.NONE)) //none cancels all actions
-                  { noneClause = null;// want explicit "none" to behave just like null action clause.
-                    leaderSelectedClause = null;
-                    tagsUnifiedByClause = null;
-                    labelsSelecedByClause = null;
-                    return;}
-                 if (! anActionIsDefined())
-                  output("WARNING: No Action Clause supplied:"+argll.toString());
+                if (argll.matchesFirst(Keyword.LIST_GROUPS))
+                  { listClause = new ListClause(); }
+                if (! anActionIsDefined())
+                  { output("WARNING: No Action Clause supplied:" + argll.toString());
+                    break;
+                  }
               }
           }
         public boolean anActionIsDefined()
           { return    leaderSelectedClause != null
                       || tagsUnifiedByClause != null
                       || labelsSelecedByClause != null
-                      || noneClause != null
+                      || listClause != null
                       || countClause != null;
           }
 
@@ -81,23 +76,23 @@ public class RecursiveParser
                                +"], ["+tagsUnifiedByClause
                                +"], ["+labelsSelecedByClause
                                +"], ["+countClause
-                               +"], ["+noneClause
+                               +"], ["+ listClause
                                +"]]";}
       }
 
-    class NoneClause
-      { private final Keyword keyword = Keyword.NONE;
-        public NoneClause()
-          { argll.require(Keyword.NONE).consume();
+    class ListClause
+      { private final Keyword keyword = Keyword.LIST_GROUPS;
+        public ListClause()
+          { argll.require(Keyword.LIST_GROUPS).consume();
           }
-        public String toString() {return "No Action";}
+        public String toString() {return "List Groups";}
       }
     class CountClause
-      { private final Keyword keyword = Keyword.COUNT_ACTION;
+      { private final Keyword keyword = Keyword.COUNT_GROUPS;
         public CountClause()
           { argll.require(keyword).consume();
           }
-        public String toString() {return "Count ";}
+        public String toString() {return "Count Groups";}
       }
     class LeaderSelectedByClause
       {

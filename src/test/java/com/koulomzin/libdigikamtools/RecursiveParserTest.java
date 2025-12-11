@@ -245,7 +245,7 @@ class RecursiveParserTest
       }
 
     @Test
-    public void testCommand_size_min_none()
+    public void testCommand_select_size_min0_none()
       { String[] args = {"/db/path/",  "select", "size","min=0","none"};
         System.out.println(((new RecursiveParser()).parse(args)).toString());
         assertOutputContains( "dbpath='/db/path/'",
@@ -262,6 +262,21 @@ class RecursiveParserTest
                             ""
                           );
     }
+
+    @Test
+    public void testCommand_list()
+      { String[] args = {"/db/path/","list"};
+        System.out.println(((new RecursiveParser()).parse(args)).toString());
+        assertOutputContains( "dbpath='/db/path/'","List Groups");
+      }
+
+    @Test
+    public void testCommand_countt()
+      { String[] args = {"/db/path/","Count"};
+        System.out.println(((new RecursiveParser()).parse(args)).toString());
+        assertOutputContains( "dbpath='/db/path/'","Count Groups");
+      }
+
     /// /////////////////////////////////////////////////////////////////////////
 /// Support for testing
 ///
