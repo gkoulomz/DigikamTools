@@ -945,53 +945,109 @@ public class GroupNormalizer
      * @throws SQLException  If there is a database error.
      */
     protected void replaceImageTags(int memberImageId, TagSet unifiedTags) throws SQLException
-      {
-        String deleteQuery = "DELETE FROM ImageTags WHERE imageid = ?";
-        String insertQuery = "INSERT INTO ImageTags (imageid, tagid) VALUES (?, ?)";
-        int deleted = 0;
-        int added = 0;
-        connection.setAutoCommit(false);//start TXN
-        TagSet tagSet = getImageTags(memberImageId);
-        output(String.format("before replace, found %d tags for image %d",tagSet.size(),memberImageId));
-        try { PreparedStatement deleteStmt = connection.prepareStatement(deleteQuery);
-              deleteStmt.setInt(1, memberImageId);
-              deleted = deleteStmt.executeUpdate();
-              testOutput(String.format("     deleted %d tags from group %d",deleted,memberImageId));
-              tagSet=getImageTags(memberImageId);
-              output(String.format("after delete, found %d tags for image %d",tagSet.size(),memberImageId));
+        { connection.setAutoCommit(false);
+          try
+          { TagSet currentTags = getImageTags(memberImageId);
+            testOutput(String.format("before replace, found %d tags for image %d",currentTags.size(),memberImageId));
+            // 2. Calculate which tags to DELETE (in current, but not in unified)
+            TagSet tagsToDelete = new TagSet(currentTags);
+            tagsToDelete.removeAll(unifiedTags);
 
-              PreparedStatement insertStmt = connection.prepareStatement(insertQuery);
-              String tags = "";
-              for (Tag tag : unifiedTags)
-                { insertStmt.setInt(1, memberImageId);
-                  insertStmt.setInt(2, tag.id());
-                  insertStmt.addBatch();
-                  if (tags != "")
-                    { tags += ", ";
-                    }
-                  tags += tag.toString();
-                  added++;
-                 // testOutput("Adding tag: " + tag+" to image " + memberImageId);
-                }
-              int[] results = insertStmt.executeBatch();
-              connection.commit();//one commit per  image.
-              output("batch results: "+ results);
-              testOutput(String.format("     image %d assigned %d tags: %s",
-                                   memberImageId,
-                                   unifiedTags.size(),
-                                   tags));
-              output(String.format("replaced %d tags of imageId %d with %d unified tags",
-                                   deleted,memberImageId,added));
-           }
+            // 3. Calculate which tags to ADD (in unified, but not in current)
+            TagSet tagsToAdd = new TagSet(unifiedTags);
+            tagsToAdd.removeAll(currentTags);
+
+            // 4. Batch DELETE the specific tags that are no longer needed
+            if (!tagsToDelete.isEmpty())
+              { String deleteQuery = "DELETE FROM ImageTags WHERE imageid = ? AND tagid = ?";
+                try (PreparedStatement deleteStmt = connection.prepareStatement(deleteQuery))
+                  { for (Tag tag : tagsToDelete)
+                      { deleteStmt.setInt(1, memberImageId);
+                        deleteStmt.setInt(2, tag.id());
+                        deleteStmt.addBatch();
+                      }
+                    deleteStmt.executeBatch();
+                    output(String.format("     - Removed %d tags from image %d",
+                                         tagsToDelete.size(), memberImageId));
+                  }
+              }
+
+            // 5. Batch INSERT the specific tags that are new
+            if (!tagsToAdd.isEmpty())
+              { String insertQuery = "INSERT INTO ImageTags (imageid, tagid) VALUES (?, ?)";
+                try (PreparedStatement insertStmt = connection.prepareStatement(insertQuery))
+                  { for (Tag tag : tagsToAdd)
+                      { insertStmt.setInt(1, memberImageId);
+                        insertStmt.setInt(2, tag.id());
+                        insertStmt.addBatch();
+                      }
+                    insertStmt.executeBatch();
+                    output(String.format("     + Added %d tags to image %d", tagsToAdd.size(), memberImageId));
+                  }
+              }
+            if (tagsToDelete.isEmpty() && tagsToAdd.isEmpty())
+              { output(String.format("     = Tags for image %d are already correct. No changes needed.", memberImageId));
+              }
+
+            connection.commit();
+            currentTags = getImageTags(memberImageId);
+            testOutput(String.format("after replace, found %d tags for image %d",currentTags.size(),memberImageId));
+          }
         catch (SQLException e)
           { connection.rollback();
-            output("SqlException: "+e.getMessage());
+            output("SqlException during tag replacement: " + e.getMessage());
             throw e;
           }
         finally
           { connection.setAutoCommit(true);
           }
-      }
+        }
+//        String deleteQuery = "DELETE FROM ImageTags WHERE imageid = ?";
+//        String insertQuery = "INSERT INTO ImageTags (imageid, tagid) VALUES (?, ?)";
+//        int deleted = 0;
+//        int added = 0;
+//        connection.setAutoCommit(false);//start TXN
+//        TagSet tagSet = getImageTags(memberImageId);
+//        output(String.format("before replace, found %d tags for image %d",tagSet.size(),memberImageId));
+//        try { PreparedStatement deleteStmt = connection.prepareStatement(deleteQuery);
+//              deleteStmt.setInt(1, memberImageId);
+//              deleted = deleteStmt.executeUpdate();
+//              testOutput(String.format("     deleted %d tags from group %d",deleted,memberImageId));
+//              tagSet=getImageTags(memberImageId);
+//              output(String.format("after delete, found %d tags for image %d",tagSet.size(),memberImageId));
+//
+//              PreparedStatement insertStmt = connection.prepareStatement(insertQuery);
+//              String tags = "";
+//              for (Tag tag : unifiedTags)
+//                { insertStmt.setInt(1, memberImageId);
+//                  insertStmt.setInt(2, tag.id());
+//                  insertStmt.addBatch();
+//                  if (tags != "")
+//                    { tags += ", ";
+//                    }
+//                  tags += tag.toString();
+//                  added++;
+//                 // testOutput("Adding tag: " + tag+" to image " + memberImageId);
+//                }
+//              int[] results = insertStmt.executeBatch();
+//              connection.commit();//one commit per  image.
+//              output("batch results: "+ results);
+//              testOutput(String.format("     image %d assigned %d tags: %s",
+//                                   memberImageId,
+//                                   unifiedTags.size(),
+//                                   tags));
+//              output(String.format("replaced %d tags of imageId %d with %d unified tags",
+//                                   deleted,memberImageId,added));
+//           }
+//        catch (SQLException e)
+//          { connection.rollback();
+//            output("SqlException: "+e.getMessage());
+//            throw e;
+//          }
+//        finally
+//          { connection.setAutoCommit(true);
+//          }
+
 
 
     /**
