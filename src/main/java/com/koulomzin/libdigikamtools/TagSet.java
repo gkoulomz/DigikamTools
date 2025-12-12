@@ -3,8 +3,8 @@ package com.koulomzin.libdigikamtools;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 
 /** This class represents a set of tag leaves.
  * Note that a
@@ -12,14 +12,14 @@ import java.util.Iterator;
  */
 public class TagSet implements Collection<Tag>
   {
-    private final HashSet<Tag> tagSet;
+    private final LinkedHashSet<Tag> tagSet;
 
     public TagSet(Tag... tags)
-      { this.tagSet = new HashSet<>(Arrays.asList(tags));
+      { this.tagSet = new LinkedHashSet<>(Arrays.asList(tags));
       }
 
     public TagSet(TagSet tagSet)
-      { this.tagSet = new HashSet<>(tagSet.tagSet);
+      { this.tagSet = new LinkedHashSet<>(tagSet.tagSet);
       }
 
     public TagSet intersect(TagSet tagSet)
@@ -64,9 +64,11 @@ public class TagSet implements Collection<Tag>
     public Object[] toArray()
       { return  tagSet.toArray();
       }
+
     @Override
     public <T> T[] toArray(T[] ts)
-      {return (T[]) tagSet.toArray();
+      {
+        return tagSet.toArray(ts);
       }
     @Override
     public boolean add(Tag tag)

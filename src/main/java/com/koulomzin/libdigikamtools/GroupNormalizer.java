@@ -81,7 +81,7 @@ public class GroupNormalizer
 
     protected static void testOutput(String text)
       { if (runningJunit)
-        System.out.println(text);  //only emitted if under test.  Junit tests will inspect this output.
+        System.out.println("JU::"+text);  //only emitted if under test.  Junit tests will inspect this output.
       }
     private final Connection connection;
 
@@ -119,7 +119,7 @@ public class GroupNormalizer
         try
           {
             if (connection != null && !connection.isClosed())
-              { output("Closing DB connection");
+              { //output("Closing DB connection");
                 connection.close();
             }
           } catch (SQLException e)
@@ -287,18 +287,19 @@ public class GroupNormalizer
 
     protected  TagSet getImageTags(int imageId) throws SQLException
       { String imageTagsQuery =
-            "SELECT T.id as TagId, T.name as TagName, T.pid as ParentId "+
+            "SELECT T.id as TagId, T.name as TagName, T.pid as ParentId, IT.imageid as ImageId"+
             " FROM Tags T "+
             " JOIN ImageTags IT ON T.id = IT.tagid"+
             " WHERE IT.imageid = ?"+
-            " AND t.id NOT IN "+
-            "   ( SELECT tagid FROM TagProperties WHERE property = 'internalTag')";
+                   " AND t.id NOT IN  ( SELECT tagid FROM TagProperties WHERE property = 'internalTag') "+
+            " order by TagId";
           //      result looks like:
-          //        TagId	TagName	  ParentId
-          //        30	  Cotswolds	29
-          //        31	  Runnymede	30
-          //        32	  Guildford	30
-          //        33	  Painswick	30
+          //   tagId Name            ParentId ImageId
+          //   10	  Color Label None	1	      620
+          //   24	  Purpose	          0	      620
+          //   24	  Purpose	          0	      621
+          //   25	  info	            24	    620
+          //   25	  info	            24	    621
 
         TagSet tagSet = new TagSet();
         int addCount = 0;
@@ -308,6 +309,7 @@ public class GroupNormalizer
             while  (rs.next()) // consume all the tags in all the path segments
               { Tag t = new Tag(rs.getInt("TagId"),
                                 rs.getInt("Parentid"),
+                                imageId,
                                 rs.getString("TagName"));
 
                 tagSet.union(t); //accumulate tags
@@ -414,7 +416,7 @@ public class GroupNormalizer
         switch (keyword)
           { case SMALLEST_LEADER_SELECTOR:
               { //looking for smallest
-                output("Looking for smallest image in group:");
+                testOutput("Looking for smallest image in group:");
                 long smallestSize = Long.MAX_VALUE;
                 for (int imageId : group)
                   { ImageInfo info = getImageInfo(imageId);//from Images table
@@ -433,7 +435,7 @@ public class GroupNormalizer
             case LARGEST_LEADER_SELECTOR:
               {//looking for largest
                 long largestSize  = Long.MIN_VALUE;
-                output("Looking for largest image in group:");
+                testOutput("Looking for largest image in group:");
                 for (int imageId : group)
                   { ImageInfo info = getImageInfo(imageId);
                     if (info != null)
@@ -681,7 +683,7 @@ public class GroupNormalizer
                     "relativePath"));
                   }
               }
-            testOutput("Found " + albumIds.size() + " albums under " + rootAlbumPath);
+            output("Found " + albumIds.size() + " albums under " + rootAlbumPath);
           }
         return albumIds;
       }
@@ -763,7 +765,7 @@ public class GroupNormalizer
                 System.exit(-1);
               }
           }//end of groups loop
-        testOutput("Modified " + modifiedGroups + " groups");
+        output("Modified " + modifiedGroups + " groups");
       }
 
     /**
@@ -785,7 +787,7 @@ public class GroupNormalizer
 
             String dbPath = parsedArgs.getDbPath();
             normalizer = new GroupNormalizer(dbPath);
-            output("Successfully connected to the database.");
+            //output("Successfully connected to the database.");
             
 //todo: structure all the following correctly
 
@@ -795,7 +797,7 @@ public class GroupNormalizer
               // map: leader -> list of groupMembers; were member and leader are imageId's
             output("Selected " + selectedGroups.size() + " groups");
             if (selectedGroups.isEmpty())
-              { output("no groups meet selection criteria");
+              { //output("no groups meet selection criteria");
                 return;
               }
 
@@ -860,14 +862,24 @@ public class GroupNormalizer
     protected  void listGroups(Map<Integer, List<Integer>> groups) throws SQLException
       { for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
         { int leader = group.getKey();
-          testOutput(String.format(      "Leader: [%d] %s",leader,getImagePath(leader)));
+          output(String.format(      "Leader: [%d] %s",leader,getImagePath(leader)));
+          listTagSet(             "              ",leader);
           for (int member : group.getValue())
             { if (member != leader)
-                testOutput(String.format("        [%d] %s",member,getImagePath(member)));
+              { output(String.format("        [%d] %s", member, getImagePath(member)));
+                listTagSet(       "              ",member);
+              }
             }
         }
       }
 
+    protected void listTagSet(String prefix,int imageId) throws SQLException
+      { TagSet tagSet = getImageTags(imageId);
+        for (Tag tag : tagSet)
+          { //output(String.format("%s tid:%d pid:%d  %s",prefix,tag.id(),tag.parentId(),tag.name()));
+            output(String.format("%s pid:%d tid:%d  %s",prefix,tag.parentId(),tag.id(),tag.name()));
+          }
+      }
     protected  void unifyLabels(Map<Integer, List<Integer>> groups,
                                    ParsedArguments parsedArgs)
       {
@@ -936,13 +948,19 @@ public class GroupNormalizer
       {
         String deleteQuery = "DELETE FROM ImageTags WHERE imageid = ?";
         String insertQuery = "INSERT INTO ImageTags (imageid, tagid) VALUES (?, ?)";
-        connection.setAutoCommit(false);
+        int deleted = 0;
+        int added = 0;
+        connection.setAutoCommit(false);//start TXN
+        TagSet tagSet = getImageTags(memberImageId);
+        output(String.format("before replace, found %d tags for image %d",tagSet.size(),memberImageId));
         try { PreparedStatement deleteStmt = connection.prepareStatement(deleteQuery);
               deleteStmt.setInt(1, memberImageId);
-              int deleted = deleteStmt.executeUpdate();
+              deleted = deleteStmt.executeUpdate();
               testOutput(String.format("     deleted %d tags from group %d",deleted,memberImageId));
-              PreparedStatement insertStmt = connection.prepareStatement(insertQuery);
+              tagSet=getImageTags(memberImageId);
+              output(String.format("after delete, found %d tags for image %d",tagSet.size(),memberImageId));
 
+              PreparedStatement insertStmt = connection.prepareStatement(insertQuery);
               String tags = "";
               for (Tag tag : unifiedTags)
                 { insertStmt.setInt(1, memberImageId);
@@ -952,14 +970,18 @@ public class GroupNormalizer
                     { tags += ", ";
                     }
                   tags += tag.toString();
+                  added++;
                  // testOutput("Adding tag: " + tag+" to image " + memberImageId);
                 }
-              insertStmt.executeBatch();
+              int[] results = insertStmt.executeBatch();
               connection.commit();//one commit per  image.
+              output("batch results: "+ results);
               testOutput(String.format("     image %d assigned %d tags: %s",
                                    memberImageId,
                                    unifiedTags.size(),
                                    tags));
+              output(String.format("replaced %d tags of imageId %d with %d unified tags",
+                                   deleted,memberImageId,added));
            }
         catch (SQLException e)
           { connection.rollback();

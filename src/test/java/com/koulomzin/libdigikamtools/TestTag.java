@@ -16,15 +16,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class TestTag
   {
   private Tag root, tag2, tag3, tag4;
-
+  private int imageId = 0;
   // FIX: Replaced @BeforeAll with @BeforeEach.
   // This ensures this method runs before every @Test, creating fresh test data each time.
   @BeforeEach
   public void makeTagSetUp() {
-    root = new Tag(1, 0, "TagA");
-    tag2 = new Tag(2, 1, "TagB");
-    tag3 = new Tag(3, 2, "TagC");  // TagA/TagB/TagC
-    tag4 = new Tag(4, 1, "TagD");  // TagA/TagD
+    root = new Tag(1, 0, imageId, "TagA");
+    tag2 = new Tag(2, 1, imageId, "TagB");
+    tag3 = new Tag(3, 2, imageId, "TagC");  // TagA/TagB/TagC
+    tag4 = new Tag(4, 1, imageId, "TagD");  // TagA/TagD
   }
 
   @Test

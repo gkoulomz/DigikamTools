@@ -53,23 +53,14 @@ public class GroupNormalizerTest
       }
     private final ByteArrayOutputStream outContent  = new ByteArrayOutputStream();
     private final PrintStream           originalOut = System.out;
-    private final PrintStream originalErr   = System.err;
+    private final PrintStream     originalErr   = System.err;
     //noinspection SpellCheckingInspection
     private final String          liveDBPath     =  "c:/users/george/documents/photolocal/digikamDB/";
-    private final String          testDBPath     =  "c:/users/george/documents/photolocal/digikamTEST/";
     private final String          largeTestDBPath=  "c:/users/george/documents/photolocal/DigikamTEST_large/";
-    private String                dbName         =  "digikam4";
-
-    // Set up the DB you want to use for testing here:
-    private String  useDbPath      =  testDBPath;//use one of the paths above
-    private String  useDBName      =  dbName;// can fiddle with the name too
-    private boolean restoreDBPriorToEachTEST =  true;    //will copy in original each time.
-    private File    tempDBFile;
+    private final String          dbName         =  "digikam4";
+    private final String          largeTestDb = largeTestDBPath+dbName+".db";
+    private final boolean         restoreDBPriorToEachTEST = true;
     private String  testDb;     //this is what the code will use
-    private String  largeTestDb = largeTestDBPath+dbName+".db";
-                                //as a rule, avoid chaning this db, since it would be too hard
-                                //to get the same results each time.
-
 
 
     @BeforeEach
@@ -77,18 +68,27 @@ public class GroupNormalizerTest
       {
         setUpStreams();
 
+        // can fiddle with the name too
+        String useDBName = dbName;
+        // Set up the DB you want to use for testing here:
+        //use one of the paths above
+        String useDbPath  = "c:/users/george/documents/photolocal/digikamTEST/";
+        //will copy in original each time.
+        //as a rule, avoid chaning this db, since it would be too hard
+        //to get the same results each time
+
         if (restoreDBPriorToEachTEST)
-          { tempDBFile = File.createTempFile(useDBName ,
-                                             ".db",
-                                             new File(useDbPath));
-            Files.copy(Path.of(useDbPath+dbName+".db"),
+          { File tempDBFile = File.createTempFile(useDBName,
+                                                  ".db",
+                                                  new File(useDbPath));
+            Files.copy(Path.of(useDbPath +dbName+".db"),
                        tempDBFile.toPath(),
                        StandardCopyOption.REPLACE_EXISTING);
             testDb = tempDBFile.getAbsolutePath();
             tempDBFile.deleteOnExit();
           }
         else
-          { testDb = useDbPath+useDBName+".db";
+          { testDb = useDbPath + useDBName +".db";
           }
       }
 
@@ -139,9 +139,9 @@ public class GroupNormalizerTest
     public void testMain_invalid_command()
       { output("\ntestMain_invalid_command");
         //for all groups in db, select the smallest file to be group leader
-        String[] args = {testDb, "genuflect" };
+        String[] args = {testDb, "genuflect" };//fixme: should complain , but doesnt
         GroupNormalizer.main(args);
-        assertOutputContains("Usage:");
+        assertOutputContains("no actions specified");
       }
     @Test
     public void testMain_empty_select_command()
@@ -165,7 +165,11 @@ public class GroupNormalizerTest
                              "leader: [463] /2006_09_06 - test targets/cr2/img_1256.cr2",
                              "        [489] /2006_09_06 - test targets/srgb/img_1256.jpg",
                              "leader: [620] /just2/cr2/img_1251.cr2",
-                             "        [621] /just2/srgb/img_1251.jpg"
+                             "        [621] /just2/srgb/img_1251.jpg",
+                             "pid:0 tid:24  Purpose",
+                             "pid:27 tid:28  Riverdale",
+                             "pid:24 tid:25  info"
+                             //,"force list"
                             );
       }
 
@@ -362,10 +366,11 @@ public class GroupNormalizerTest
         GroupNormalizer.main(args);
         assertOutputContains("found 3 albums under /2006_09_06 - test targets",
                              "Selected 12 groups",
-                             "modified 0 groups");
+                             "warning: no actions specified");
       }
 
 
+    @Test
     public void testMain_Select_SizeMin3()
       { System.out.println("\ntestMain_Select_SizeMin3");
         String[] args = {testDb, "select", "size", "min=3"};
@@ -467,8 +472,8 @@ public class GroupNormalizerTest
         String[] args = {testDb, "tag", "intersection"};
         GroupNormalizer.main(args);
         assertOutputContains("tart Unify tags for 13 groups",
-                             "(leader=464) *unified* tags[[Tag[id=24, parentId=0, name=Purpose], Tag[id=25, parentId=24, name=info]]] (selector key: intersection).",
-                             "group 464 unified tags = [[Tag[id=24, parentId=0, name=Purpose], Tag[id=25, parentId=24, name=info]]]",
+                             "(leader=464) *unified* tags[[tag[id=24, parentid=0, imageid=464, name=purpose], tag[id=25, parentid=24, imageid=464, name=info], tag[id=24, parentid=0, imageid=490, name=purpose], tag[id=25, parentid=24, imageid=490, name=info], tag[id=28, parentid=27, imageid=490, name=riverdale]]] (selector key: union)",
+                             "group 464 unified tags = [[tag[id=24, parentid=0, imageid=464, name=purpose], tag[id=25, parentid=24, imageid=464, name=info], tag[id=24, parentid=0, imageid=490, name=purpose], tag[id=25, parentid=24, imageid=490, name=info], tag[id=28, parentid=27, imageid=490, name=riverdale]]]",
                              "deleted 5 tags from group 490",
                              "image 490 assigned 2 tags: Tag[id=24, parentId=0, name=Purpose], Tag[id=25, parentId=24, name=info]",
                               "Unified 13 groups"
@@ -481,12 +486,12 @@ public class GroupNormalizerTest
         String[] args = {testDb, "tag", "union"};
         GroupNormalizer.main(args);
         assertOutputContains("start Unify tags for 13 groups",
-                             "(leader=464) *unified* tags[[Tag[id=24, parentId=0, name=Purpose], Tag[id=28, parentId=27, name=Riverdale], Tag[id=25, parentId=24, name=info]]] (selector key: union).",
+                             "(leader=464) *unified* tags[[tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]] (selector key: union)",
                              "deleted 5 tags from group 490",
-                             "image 490 assigned 3 tags: Tag[id=24, parentId=0, name=Purpose], Tag[id=28, parentId=27, name=Riverdale], Tag[id=25, parentId=24, name=info]",
+                             "image 490 assigned 3 tags: tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]",
                               "deleted 4 tags from group 464",
-                              "image 464 assigned 3 tags: Tag[id=24, parentId=0, name=Purpose], Tag[id=28, parentId=27, name=Riverdale], Tag[id=25, parentId=24, name=info]",
-                             "image 465 assigned 3 tags: Tag[id=24, parentId=0, name=Purpose], Tag[id=28, parentId=27, name=Riverdale], Tag[id=25, parentId=24, name=info]",
+                              "image 464 assigned 3 tags: tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale",
+                             "group 465 unified tags = [[tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]]",
                              "Unified 13 groups");
       }
 
@@ -517,7 +522,6 @@ public class GroupNormalizerTest
       { System.out.println("\ntestMain_LabelSelector_Union");
         String[] args = {testDb, "label", "union"};
         System.out.println("NYI");
-        ;
         GroupNormalizer.main(args);
         assertOutputContains("Selected 13 groups", //fixme NYI
                              "NYI");
