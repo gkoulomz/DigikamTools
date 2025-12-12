@@ -180,7 +180,7 @@ public class GroupNormalizer
         Map<Integer, List<Integer>> groups    = getAllGroups();
         String                      album     = parsedArgs.getAlbum();
         RangeInt                    sizeRange = parsedArgs.getSizeRange();
-
+        output("Album path = "+album);
         if (album != null && !album.isEmpty())
           { groups = filterGroupsByAlbum(groups, album);
           }
@@ -309,7 +309,6 @@ public class GroupNormalizer
             while  (rs.next()) // consume all the tags in all the path segments
               { Tag t = new Tag(rs.getInt("TagId"),
                                 rs.getInt("Parentid"),
-                                imageId,
                                 rs.getString("TagName"));
 
                 tagSet.union(t); //accumulate tags
@@ -629,7 +628,7 @@ public class GroupNormalizer
      * @param rootAlbumPath The relative path of the album to use as the root for filtering.
      * @return A new map containing only the groups that are within the specified album scope.
      */
-    @SuppressWarnings ("unused")
+
      Map<Integer, List<Integer>> filterGroupsByAlbum(Map<Integer, List<Integer>> groups,
                                                             String rootAlbumPath) throws SQLException
       { // 1. Get the IDs of all albums within the specified scope (the root album and its
@@ -780,6 +779,7 @@ public class GroupNormalizer
             return;
           }
         GroupNormalizer normalizer = null;
+        output("args list: "+Arrays.toString(args));
         try
           { RecursiveParser parser     = new RecursiveParser();
             ParsedArguments parsedArgs = parser.parse(args);
@@ -815,32 +815,6 @@ public class GroupNormalizer
                }
 
             normalizer.unifyAllGroupsTags(selectedGroups, parsedArgs);
-
-             //process the actions
-//            if (parsedArgs.getActionClause() != null)
-//               { Keyword action = parsedArgs.getLeaderSelector();
-//                 if (action == null)
-//                   { output("WARNING: no actions specified");
-//                     return;
-//                   }
-//                 switch (action)
-//                   { case LEADER_SELECTED_BY:
-//                       normalizer.replaceLeaderOfAllGroups(selectedGroups, parsedArgs);
-//                     normalizer.makeAllTagsTheSame(selectedGroups, parsedArgs);
-//                       break;
-//                     case LABELS_UNIFIED_BY:
-//                       normalizer.unifyLabels(selectedGroups, parsedArgs);
-//                       break;
-//                     case TAGS_UNIFIED_BY:
-//                       normalizer.unifyTags(selectedGroups, parsedArgs);
-//                     default:
-//                       // list
-//                       output("\nList of selected selectedGroups");
-//                       GroupNormalizer.listGroups(selectedGroups);
-//                       break;
-//                   }
-//               }
-
 
           } catch (IllegalArgumentException e)
             { System.err.println("Argument parsing error: " + e.getMessage());
@@ -922,10 +896,9 @@ public class GroupNormalizer
             TagSet unifiedTags = computeUnifiedTagsForGoupList(leaderImageId,
                                                                groupEntry.getValue(),//group members list
                                                                parsedArgs);
-            testOutput(String.format("      group %d unified tags = [%s]",leaderImageId,unifiedTags));
             // for each image in the groups, re-write it's tags to be the unified tags
             for (int memberImageId : groupEntry.getValue())
-            { replaceImageTags(memberImageId, unifiedTags);//transactional
+            { replaceImageTags(memberImageId, unifiedTags, groupEntry.getKey());//transactional
             }
           }
         testOutput(String.format("Unified %d groups\n",groups.size()));
@@ -936,19 +909,22 @@ public class GroupNormalizer
      * Removes all ImageTags entries referring to Image with Key memberImageId
      * Inserts a new set of ImageTags entries based on the unifiedTags.
      * The deletion and insertion are done within a single transaction.
+     *
      * @param memberImageId The ID of the image whose tags are being updated.
-     * @param unifiedTags Definitions of new tags to replace the old.  This argument is a
-     *                    hash set of linked lists of tags .
-     *                    The list represents the path to the replacement tag(s).  Only the
-     *                    last path element need be updated.  The rest of the path is implied by
-     *                    the tag tree defined in the Tags table by following parent links.
-     * @throws SQLException  If there is a database error.
+     * @param unifiedTags   Definitions of new tags to replace the old.  This argument is a
+     *                      hash set of linked lists of tags .
+     *                      The list represents the path to the replacement tag(s).  Only the
+     *                      last path element need be updated.  The rest of the path is implied by
+     *                      the tag tree defined in the Tags table by following parent links.
+     * @param groupId
+     * @throws SQLException If there is a database error.
      */
-    protected void replaceImageTags(int memberImageId, TagSet unifiedTags) throws SQLException
+    protected void replaceImageTags(int memberImageId, TagSet unifiedTags, int groupId) throws SQLException
         { connection.setAutoCommit(false);
           try
           { TagSet currentTags = getImageTags(memberImageId);
-            testOutput(String.format("before replace, found %d tags for image %d",currentTags.size(),memberImageId));
+            testOutput(String.format("       before replace, image %d of group %d has %d tags: %s",
+                                     memberImageId,groupId,currentTags.size(),currentTags.toString()));
             // 2. Calculate which tags to DELETE (in current, but not in unified)
             TagSet tagsToDelete = new TagSet(currentTags);
             tagsToDelete.removeAll(unifiedTags);
@@ -967,7 +943,7 @@ public class GroupNormalizer
                         deleteStmt.addBatch();
                       }
                     deleteStmt.executeBatch();
-                    output(String.format("     - Removed %d tags from image %d",
+                    testOutput(String.format("     - Removed %d tags from image %d",
                                          tagsToDelete.size(), memberImageId));
                   }
               }
@@ -982,16 +958,18 @@ public class GroupNormalizer
                         insertStmt.addBatch();
                       }
                     insertStmt.executeBatch();
-                    output(String.format("     + Added %d tags to image %d", tagsToAdd.size(), memberImageId));
+                    testOutput(String.format("     + Added %d tags to image %d", tagsToAdd.size(), memberImageId));
                   }
               }
             if (tagsToDelete.isEmpty() && tagsToAdd.isEmpty())
-              { output(String.format("     = Tags for image %d are already correct. No changes needed.", memberImageId));
+              { testOutput(String.format("     = Tags for image %d are already correct. No changes needed.", memberImageId));
               }
 
             connection.commit();
             currentTags = getImageTags(memberImageId);
-            testOutput(String.format("after replace, found %d tags for image %d",currentTags.size(),memberImageId));
+            testOutput(String.format("       after  replace, image %d of group %d has %d tags: %s",
+                                     memberImageId,groupId,currentTags.size(),currentTags.toString()));
+            //testOutput(String.format("       after replace, found %d tags for image %d: %s",currentTags.size(),memberImageId,currentTags));
           }
         catch (SQLException e)
           { connection.rollback();
@@ -1061,7 +1039,6 @@ public class GroupNormalizer
         Keyword  keyword = parsedArgs.getUnifyBy();
         if (keyword == null)
           {throw new IllegalArgumentException("No tag keyword specified for unifyTags");}
-
         unifiedTags = computeGroupUnifiedTags(leader, group, keyword);
         return unifiedTags;
     }
@@ -1080,14 +1057,15 @@ public class GroupNormalizer
                                        Keyword keyword)
                                       throws SQLException
       { TagSet  unifiedTags = getImageTags(leader);//this is sufficient if just want leader tags.
-        testOutput(String.format("group (leader=%d) *current* tags[%s]",leader,unifiedTags));
+        testOutput(String.format("   Unify group %d (size=%d) using %s",leader,group.size(),keyword));
+        testOutput(String.format("       (leader=%d) *current* tags[%d]%s",leader,unifiedTags.size(),unifiedTags));
         //in the other cases, gotta do some work
         if (keyword != Keyword.LEADER_TAG_UNIFIER)
           {// return union or intersection of all tags as unified tags
             for (int memberImageId : group)
               { //for each group member image, get the all the tags.
                 TagSet tagSet = getImageTags(memberImageId);
-                testOutput(String.format("         member(%d) curr tags[%s]",memberImageId,tagSet));
+                testOutput(String.format("       (member=%d) *current* tags[%d]%s",memberImageId,tagSet.size(),tagSet));
                 switch (keyword)
                   { case UNION_UNIFIER:
                       unifiedTags.union(tagSet); //add any missing
@@ -1101,8 +1079,8 @@ public class GroupNormalizer
                   }
               } //end of loop over all group member images
           }
-       testOutput(String.format("      (leader=%d) *unified* tags[%s] (selector key: %s).",
-                             leader,unifiedTags,keyword.text ));
+       testOutput(String.format("       (leader=%d) *unified* tags[%d]%s (selector key: %s).",
+                             leader,unifiedTags.size(),unifiedTags,keyword.text ));
        return unifiedTags;
       }
   }

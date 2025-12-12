@@ -283,6 +283,7 @@ public class RecursiveParser
         AlbumClause()
           { argll.require(Keyword.ALBUM_FILTER).consume();
             path = argll.consume();
+            output("parsed path = "+path);
           }
         AlbumClause(String s)    {path = s;}
         public String toString()

@@ -452,47 +452,129 @@ public class GroupNormalizerTest
     // --- TagSelector Tests ---
 
     @Test
-    public void testMain_TagSelector_Leader()
+    public void testMain_TagSelector_Leader()//test has been validated
       { System.out.println("\ntestMain_TagSelector_Leader");
         String[] args = {testDb, "tag", "leader"};
         GroupNormalizer.main(args);
-        assertOutputContains("start Unify tags for 13 groups",
-                             "(leader=464) *unified* tags[[Tag[id=24, parentId=0, name=Purpose], Tag[id=25, parentId=24, name=info]]] (selector key: leadertags)",
-                             "deleted 5 tags from group 490",
-                             "image 490 assigned 2 tags: Tag[id=24, parentId=0, name=Purpose], Tag[id=25, parentId=24, name=info]",
-                             "deleted 4 tags from group 464",
-                             "image 464 assigned 2 tags: Tag[id=24, parentId=0, name=Purpose], Tag[id=25, parentId=24, name=info]",
-                             "Unified 13 groups"
+        assertOutputContains("unify group 464 (size=2) using leader_tag_unifier",
+                             "after  replace, image 490 of group 464 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "= tags for image 464 are already correct. no changes needed.",
+                             "after  replace, image 464 of group 464 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "unify group 465 (size=2) using leader_tag_unifier",
+                             "- removed 1 tags from image 491",
+                             "after  replace, image 491 of group 465 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 465 of group 465 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 492 of group 466 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 466 of group 466 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 495 of group 483 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 483 of group 483 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 493 of group 474 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 474 of group 474 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "+ added 5 tags to image 484",
+                             "after  replace, image 484 of group 458 has 6 tags: [tag[id=24, parentid=0, name=purpose], tag[id=26, parentid=0, name=place], tag[id=27, parentid=26, name=ny], tag[id=28, parentid=27, name=riverdale], tag[id=38, parentid=28, name=lr], tag[id=39, parentid=24, name=test]]",
+                             "after  replace, image 458 of group 458 has 6 tags: [tag[id=24, parentid=0, name=purpose], tag[id=26, parentid=0, name=place], tag[id=27, parentid=26, name=ny], tag[id=28, parentid=27, name=riverdale], tag[id=38, parentid=28, name=lr], tag[id=39, parentid=24, name=test]]",
+                             "after  replace, image 494 of group 475 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 475 of group 475 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 485 of group 459 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=38, parentid=28, name=lr], tag[id=39, parentid=24, name=test]]",
+                             "after  replace, image 459 of group 459 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=38, parentid=28, name=lr], tag[id=39, parentid=24, name=test]]",
+                             "after  replace, image 621 of group 620 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 620 of group 620 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 486 of group 460 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 460 of group 460 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 487 of group 461 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 461 of group 461 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 488 of group 462 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 462 of group 462 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 489 of group 463 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 463 of group 463 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "unified 13 groups"
                              );
       }
 
     @Test
-    public void testMain_TagSelector_Intersection()
+    public void testMain_TagSelector_Intersection() //test has been validated
       { System.out.println("\ntestMain_TagSelector_Intersection");
         String[] args = {testDb, "tag", "intersection"};
         GroupNormalizer.main(args);
-        assertOutputContains("tart Unify tags for 13 groups",
-                             "(leader=464) *unified* tags[[tag[id=24, parentid=0, imageid=464, name=purpose], tag[id=25, parentid=24, imageid=464, name=info], tag[id=24, parentid=0, imageid=490, name=purpose], tag[id=25, parentid=24, imageid=490, name=info], tag[id=28, parentid=27, imageid=490, name=riverdale]]] (selector key: union)",
-                             "group 464 unified tags = [[tag[id=24, parentid=0, imageid=464, name=purpose], tag[id=25, parentid=24, imageid=464, name=info], tag[id=24, parentid=0, imageid=490, name=purpose], tag[id=25, parentid=24, imageid=490, name=info], tag[id=28, parentid=27, imageid=490, name=riverdale]]]",
-                             "deleted 5 tags from group 490",
-                             "image 490 assigned 2 tags: Tag[id=24, parentId=0, name=Purpose], Tag[id=25, parentId=24, name=info]",
-                              "Unified 13 groups"
-                            );
+        assertOutputContains("unify group 464 (size=2) using intersection_unifier",
+                             " after  replace, image 490 of group 464 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             " after  replace, image 464 of group 464 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "unify group 465 (size=2) using intersection_unifier",
+                             " - removed 1 tags from image 491",
+                             " after  replace, image 491 of group 465 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             " after  replace, image 465 of group 465 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "unify group 466 (size=2) using intersection_unifier",
+                             " after  replace, image 492 of group 466 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             " after  replace, image 466 of group 466 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "unify group 483 (size=2) using intersection_unifier",
+                             " after  replace, image 495 of group 483 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             " after  replace, image 483 of group 483 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "unify group 474 (size=2) using intersection_unifier",
+                             " after  replace, image 493 of group 474 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             " after  replace, image 474 of group 474 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "unify group 458 (size=2) using intersection_unifier",
+                             " after  replace, image 484 of group 458 has 1 tags: [tag[id=28, parentid=27, name=riverdale]]",
+                             " after  replace, image 458 of group 458 has 1 tags: [tag[id=28, parentid=27, name=riverdale]]",
+                             "unify group 475 (size=2) using intersection_unifier",
+                             " after  replace, image 494 of group 475 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             " after  replace, image 475 of group 475 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "unify group 459 (size=2) using intersection_unifier",
+                             " after  replace, image 485 of group 459 has 0 tags: []",
+                             " after  replace, image 459 of group 459 has 0 tags: []",
+                             "unify group 620 (size=2) using intersection_unifier",
+                             " after  replace, image 621 of group 620 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             " after  replace, image 620 of group 620 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "unify group 460 (size=2) using intersection_unifier",
+                             " after  replace, image 486 of group 460 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             " after  replace, image 460 of group 460 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "unify group 461 (size=2) using intersection_unifier",
+                             " after  replace, image 487 of group 461 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             " after  replace, image 461 of group 461 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "unify group 462 (size=2) using intersection_unifier",
+                             " after  replace, image 488 of group 462 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             " after  replace, image 462 of group 462 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "unify group 463 (size=2) using intersection_unifier",
+                             " after  replace, image 489 of group 463 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             " after  replace, image 463 of group 463 has 2 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "unified 13 groups");
       }
 
     @Test
-    public void testMain_TagSelector_Union()
+    public void testMain_TagSelector_Union()//validated
       { System.out.println("\ntestMain_TagSelector_Union");
         String[] args = {testDb, "tag", "union"};
         GroupNormalizer.main(args);
-        assertOutputContains("start Unify tags for 13 groups",
-                             "(leader=464) *unified* tags[[tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]] (selector key: union)",
-                             "deleted 5 tags from group 490",
-                             "image 490 assigned 3 tags: tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]",
-                              "deleted 4 tags from group 464",
-                              "image 464 assigned 3 tags: tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale",
-                             "group 465 unified tags = [[tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]]",
-                             "Unified 13 groups");
+        assertOutputContains("unify group 464 (size=2) using union_unifier",
+                             "(leader=464) *current* tags[2][tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info]]",
+                             "after  replace, image 490 of group 464 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "+ added 1 tags to image 464",
+                             "after  replace, image 464 of group 464 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 491 of group 465 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 465 of group 465 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 492 of group 466 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 466 of group 466 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 495 of group 483 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 483 of group 483 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 493 of group 474 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 474 of group 474 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 484 of group 458 has 6 tags: [tag[id=24, parentid=0, name=purpose], tag[id=26, parentid=0, name=place], tag[id=27, parentid=26, name=ny], tag[id=28, parentid=27, name=riverdale], tag[id=38, parentid=28, name=lr], tag[id=39, parentid=24, name=test]]",
+                             "after  replace, image 458 of group 458 has 6 tags: [tag[id=24, parentid=0, name=purpose], tag[id=26, parentid=0, name=place], tag[id=27, parentid=26, name=ny], tag[id=28, parentid=27, name=riverdale], tag[id=38, parentid=28, name=lr], tag[id=39, parentid=24, name=test]]",
+                             "after  replace, image 494 of group 475 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 475 of group 475 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 485 of group 459 has 4 tags: [tag[id=24, parentid=0, name=purpose], tag[id=28, parentid=27, name=riverdale], tag[id=38, parentid=28, name=lr], tag[id=39, parentid=24, name=test]]",
+                             "after  replace, image 459 of group 459 has 4 tags: [tag[id=24, parentid=0, name=purpose], tag[id=28, parentid=27, name=riverdale], tag[id=38, parentid=28, name=lr], tag[id=39, parentid=24, name=test]]",
+                             "after  replace, image 621 of group 620 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 620 of group 620 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 486 of group 460 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 460 of group 460 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 487 of group 461 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 461 of group 461 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 488 of group 462 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 462 of group 462 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 489 of group 463 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "after  replace, image 463 of group 463 has 3 tags: [tag[id=24, parentid=0, name=purpose], tag[id=25, parentid=24, name=info], tag[id=28, parentid=27, name=riverdale]]",
+                             "unified 13 groups"
+                            );
       }
 
     // --- LabelSelector Tests ---

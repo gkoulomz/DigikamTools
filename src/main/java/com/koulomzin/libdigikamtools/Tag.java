@@ -18,10 +18,9 @@ package com.koulomzin.libdigikamtools;
  *
  * @param id       the unique identifier for the tag in the database
  * @param parentId the unique identifier of the parent tag in the database
- * @param imageId
  * @param name     The human-readable name of the tag
  */
-public record  Tag (int id, int parentId, int imageId, String name)
+public record  Tag (int id, int parentId, String name)
   {
   }
 
