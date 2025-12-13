@@ -42,8 +42,7 @@ public class GroupNormalizerTest
     public static void setUpClass()
       {
         try
-          { //noinspection SpellCheckingInspection
-            Class.forName("com.koulomzin.libdigikamtools.GroupNormalizer");
+          { Class.forName("com.koulomzin.libdigikamtools.GroupNormalizer");
           }
         catch (ClassNotFoundException e)
           {
@@ -54,7 +53,6 @@ public class GroupNormalizerTest
     private final ByteArrayOutputStream outContent  = new ByteArrayOutputStream();
     private final PrintStream           originalOut = System.out;
     private final PrintStream     originalErr   = System.err;
-    //noinspection SpellCheckingInspection
     private final String          liveDBPath     =  "c:/users/george/documents/photolocal/digikamDB/";
     private final String          largeTestDBPath=  "c:/users/george/documents/photolocal/DigikamTEST_large/";
     private final String          dbName         =  "digikam4";

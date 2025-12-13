@@ -2,6 +2,107 @@ package com.koulomzin.libdigikamtools;
 
 import java.io.PrintStream;
 
+/**
+ * Parser for GroupNormalizer.
+ * <p>
+ * GroupNormalizer is a tool for normalizing digikam image groups:
+ * <ul>
+ * <li>modify which member of an image group is the leader</li>
+ * <ul><li>The new leader can be choses by its extension's precedence, as defined by a list of extensions
+ * provided on the command line. </li>
+ * <li>The new leader can be chosen by its size relative to other members of the group, i.e. if it
+ * is the smallest or the largest member of the group.</li>
+ * <li>The new leader can be chosen by its age relative to other members of the group, i.e. if it
+ * is the oldest or newest member of the group.</li>
+ * </ul>
+ * <li>make all image tags within the group be the same</li>
+ * <ul>
+ *   <li>The tags of all members can be made to be the same as the leader's tags.</li>
+ *   <li>The tags of all members can be made to be the union of all the group's tags.</li>
+ *   <li>The tags of all members can be made to be the intersection of all the group's tags</li>
+ * </ul>
+ * <li>The scope of these actions can be limited in several ways:</li>
+ * <ul>
+ *   <li>Processed groups can be limited to those falling within a range of group sizes.</li>
+ *   <li>Processing can be limited to only those groups which fall within a specified
+ *   album or its subalbums.</li>
+ * </ul>
+ * </ul>
+ * <b>@link RecursiveParser} recognizes command line argumentd formatted according to the following BNF:
+ * <pre>
+ <b>commandLine</b>   ::= <b>pathText</b> <b>sp</b> <i>select</i> <b>sp</b> <b>selectClauses</b> <b>sp</b> <b>actionClauses</b>
+ <b>selectClauses</b> ::= <b>sizeClause</b>
+                        | <b>albumClause</b>
+                        | <b>sizeClause</b> <b>sp</b> <b>albumClause</b>
+                        | <b>albumClause</b> <b>sp</b> <b>sizeClause</b>
+ <b>sizeClause</b>    ::= <i>size</i> <b>sp</b> <b>groupSizeArgs</b>
+ <b>groupSizeArgs</b> ::= <b>minClause</b>
+                        | <b>maxClause</b>
+                        | <b>minClause</b> <b>sp</b> <b>maxClause</b>
+                        | <b>maxClause</b> <b>sp</b> <b>minClause</b>
+ <b>minClause</b>     ::= <i>min=</i><b>digits</b>
+ <b>maxClause</b>     ::= <i>max=</i><b>digits</b>
+ <b>actionClauses</b> ::=<i>leaderSelectedBy</i> <b>sp</b> <b>leaderSelectClauses</b>
+                        | <i>tagsUnifiedBy</i> <b>sp</b> <b>tagUnifyClause</b>
+                        | <i>labelsUnifiedBy</i> <b>sp</b> <b>tagUnifyClause</b>
+                        | <i>list</i>
+ <b>leaderSelectClauses</b> ::= <b>byAgeClause</b>
+                        |<b>bySizeClause</b>
+                        |<b>byExtClause</b>
+ <b>byAgeClause</b>   ::= <i>age=</i><b>ageArg</b>
+ <b>ageArg</b>        ::= <i>oldest</i>
+                        | <i>newest</i>
+ <b>byExtClause</b>   ::= <i>extension=</i><b>pathText</b>
+ <b>bySizeClause</b>  ::= <i>size=</i><b>relSizeArg</b>
+ <b>relSizeArg</b>    ::= <i>largest</i>
+                        | <i>smallest</i>
+ <b>tagUnifyClause</b>::= <i>leader</i>
+                        | <i>intersection</i>
+                        | <i>union</i>
+ <b>albumClause</b>   ::= <i>album=</i><b>pathText</b>
+ <b>digits</b>        ::= <i>\d+</i>
+ <b>pathText</b>      ::= <b>quotedText</b>|<b>spaceFreeText</b>
+ <b>quotedText</b>    ::= <i>"[^"]*" | '[^']*'</i>
+ <b>sp</b>            ::= <i>\s+</i>
+ <b>spaceFreeText</b> ::= <i>\S+</i>
+ * </pre>
+ * Note that ALL <b>bold</b> items are non-terminals, while <i>italic</i> items are keywords
+ * or terminal symbols.  Text/character patterns are defined as in perl reg-ex .
+ * <p> The general form for invoking {@link GroupNormalizer} is as follows:
+ * <p> java -jar {pathToJarFile}libDigikamTools.jar {arguments}
+ * <p>Some sample command line {arguments} taken from junit tests are shown  below:
+ * <pre>
+ c:/digikam4.db List
+ c:/digikam4.db leader size=largest
+ c:/digikam4.db select size min=0
+ c:/digikam4.db select album /just2 leader size=largest
+ c:/digikam4.db select album /just2 leader size=smallest
+ c:/digikam4.db select album /just2 leader age=oldest
+ c:/digikam4.db select album /just2 leader age=newest
+ c:/digikam4.db select album /just2 leader size=largest
+ c:/digikam4.db select album /just2 leader size=smallest
+ c:/digikam4.db select album /just2 leader size=smallest
+ c:/digikam4.db select album /just2 leader size=largest
+ c:/digikam4.db  select album /just2  leader extension=.jpg.cr2
+ c:/digikam4.db  select album '/2006_09_06 - Test Targets'  leader 'extension=.cr2,.jpg'
+ c:/digikam4.db  select album '/2006_09_06 - Test Targets'  leader 'extension=.jpg,.cr2'
+ c:/digikam4.db select size min=10
+ c:/digikam4.db select album '/2006_09_06 - Test Targets' select size max=100
+ c:/digikam4.db select size min=3
+ c:/digikam4.db select size min=5
+ c:/digikam4.db select size min=3 max=7
+ c:/digikam4.db select size min=3 max=4
+ c:/digikam4.db select size min=3 max=3
+ c:/digikam4.db select size min=4 max=4
+ c:/digikam4.db select size max=4 min=3
+ c:/digikam4.db select album '/2006_09_06 - Test Targets/'
+ c:/digikam4.db select size min=1 max=2
+ c:/digikam4.db select album '/2006_09_06 - Test Targets/'
+ c:/digikam4.db tag leader
+ c:/digikam4.db tag intersection
+ c:/digikam4.db tag union
+ * </pre>
+ */
 public class RecursiveParser
   { ParsedArguments parsedArgs = null;
 

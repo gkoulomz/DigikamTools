@@ -2,7 +2,13 @@ package com.koulomzin.libdigikamtools;
 
 import java.util.Arrays;
 
-class ParsedArguments
+/**
+ * This class contains all input required by {@link GroupNormalizer} and dictates its behaviour.
+ * For example, {@link RecursiveParser} parses a command line, converts it to a {@link ParsedArguments} instance,
+ * and passes that instance to {@link GroupNormalizer}.
+ *
+ */
+public class ParsedArguments
   {
     private       String[]                     args         = null;
     private       RecursiveParser.SelectGroupsClause selectClause = null;

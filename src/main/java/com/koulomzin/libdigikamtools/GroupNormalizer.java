@@ -23,17 +23,35 @@ import java.util.stream.Collectors;
 import static com.koulomzin.libdigikamtools.RangeInt.DEFAULT_SIZE_RANGE;
 
 /**
- * This class provides methods to normalize groups of images in a Digikam database.
- * It can be used as a library or as a command-line tool.
- * Currently the normalization can:
- *  <li>Set all members of the group to have the
- *  same tags as the leader;</li>
- *  <li>Make all tags of the groups
- *  be the intersection of original tags of the group;
- *  </li>
- *  <Li>Make all tags of the groups be the union of original tags of the group;</Li>
- *  <li>Change the leader of the group to be the file with the highest precedence extension;</li>
- *  <li>Make the oldest or newest member of the group the leader.</li>
+ * <p>
+ * GroupNormalizer class provides for normalizing digikam image groups.
+ * <p>It can:
+ * <ul>
+ * <li>modify which member of an image group is the leader</li>
+ * <ul><li>The new leader can be choses by its extension's precedence, as defined by a list of extensions
+ * provided on the command line. </li>
+ * <li>The new leader can be chosen by its size relative to other members of the group, i.e. if it
+ * is the smallest or the largest member of the group.</li>
+ * <li>The new leader can be chosen by its age relative to other members of the group, i.e. if it
+ * is the oldest or newest member of the group.</li>
+ * </ul>
+ * <li>make all image tags within the group be the same</li>
+ * <ul>
+ *   <li>The tags of all members can be made to be the same as the leader's tags.</li>
+ *   <li>The tags of all members can be made to be the union of all the group's tags.</li>
+ *   <li>The tags of all members can be made to be the intersection of all the group's tags</li>
+ * </ul>
+ * <li>The scope of these actions can be limited in several ways:</li>
+ * <ul>
+ *   <li>Processed groups can be limited to those falling within a range of group sizes.</li>
+ *   <li>Processing can be limited to only those groups which fall within a specified
+ *   album or its subalbums.</li>
+ * </ul>
+ * </ul>
+ * The parameters which control GroupNormalizer's behavior can be obtained from the command line
+ * via the {@link ParsedArguments} class, or by properly populating {@link ParsedArguments} by
+ * any other means.
+ *
  *
  */
 public class GroupNormalizer
@@ -210,8 +228,7 @@ public class GroupNormalizer
             if (rs.next())
                 { date        = rs.getString("creationDate");
                   Instant instant     = Instant.parse(date + "Z"); // Append 'Z' to indicate UTC
-                  long   epochMillis = instant.toEpochMilli();
-                  return epochMillis;
+                  return instant.toEpochMilli();
                 }
 
           }
@@ -768,9 +785,12 @@ public class GroupNormalizer
       }
 
     /**
-     * Main entry point for the command-line application.
-     * Parses command-line arguments to determine the database path and normalization criteria.
+     *
+     * @param args
+     *
+     *
      */
+
     public static void main(String[] args)
       { if (isJUnitTest())
           testOutput("Running in JUnit test mode");
@@ -916,7 +936,7 @@ public class GroupNormalizer
      *                      The list represents the path to the replacement tag(s).  Only the
      *                      last path element need be updated.  The rest of the path is implied by
      *                      the tag tree defined in the Tags table by following parent links.
-     * @param groupId
+     * @param groupId  The id of the group leader.
      * @throws SQLException If there is a database error.
      */
     protected void replaceImageTags(int memberImageId, TagSet unifiedTags, int groupId) throws SQLException
@@ -924,7 +944,7 @@ public class GroupNormalizer
           try
           { TagSet currentTags = getImageTags(memberImageId);
             testOutput(String.format("       before replace, image %d of group %d has %d tags: %s",
-                                     memberImageId,groupId,currentTags.size(),currentTags.toString()));
+                                     memberImageId,groupId,currentTags.size(),currentTags));
             // 2. Calculate which tags to DELETE (in current, but not in unified)
             TagSet tagsToDelete = new TagSet(currentTags);
             tagsToDelete.removeAll(unifiedTags);
@@ -968,7 +988,7 @@ public class GroupNormalizer
             connection.commit();
             currentTags = getImageTags(memberImageId);
             testOutput(String.format("       after  replace, image %d of group %d has %d tags: %s",
-                                     memberImageId,groupId,currentTags.size(),currentTags.toString()));
+                                     memberImageId,groupId,currentTags.size(),currentTags));
             //testOutput(String.format("       after replace, found %d tags for image %d: %s",currentTags.size(),memberImageId,currentTags));
           }
         catch (SQLException e)
@@ -1035,12 +1055,10 @@ public class GroupNormalizer
                                                     List<Integer> group, //list of members in group
                                                     ParsedArguments parsedArgs)
                                     throws SQLException
-      { TagSet unifiedTags = null;
-        Keyword  keyword = parsedArgs.getUnifyBy();
+      { Keyword  keyword = parsedArgs.getUnifyBy();
         if (keyword == null)
           {throw new IllegalArgumentException("No tag keyword specified for unifyTags");}
-        unifiedTags = computeGroupUnifiedTags(leader, group, keyword);
-        return unifiedTags;
+        return computeGroupUnifiedTags(leader, group, keyword);
     }
 
     /**
@@ -1050,8 +1068,8 @@ public class GroupNormalizer
      * @param keyword Indicates how unified tags are to be computed.
      *                Can simply take the leader's tags, or the union of all tags,
      *                or the intersection of all tags.
-     * @return
-     * @throws SQLException
+     * @return A TagSet representing the unified tags.
+     * @throws SQLException SQL error, if any
      */
     TagSet computeGroupUnifiedTags(int leader, List<Integer> group,
                                        Keyword keyword)
