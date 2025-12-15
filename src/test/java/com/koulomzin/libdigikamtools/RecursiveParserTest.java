@@ -18,7 +18,7 @@ class RecursiveParserTest
       { String[]        args         = {"/db/path/","select","album","/album/path","none"};
         System.out.println(((new RecursiveParser()).parse(args)).toString());
         assertOutputContains("[dbpath='/db/path/'",
-                              "[actionclause:[[null], [null], [null], [null], [null]]]");
+                              "[actionclause:[[null], [null], [null], [null], [null], [null]]]");
       }
 
     @Test
@@ -26,12 +26,13 @@ class RecursiveParserTest
       { String[]        args         = {"/db/path/","select","album","/album/path"};
         System.out.println(((new RecursiveParser()).parse(args)).toString());
         assertOutputContains("[dbpath='/db/path/'",
-                             "[actionclause:[[null], [null], [null], [null], [null]]]");
+                             "[actionclause:[[null], [null], [null], [null], [null], [null]]]");
       }
     @Test
     public void testCommand_path_select_album()
       { String[] args = {"/db/path/","select","album","/album/path","count"};
-        String          resultMustContain = "[dbpath='/db/path/',  [select: [null , album: [/album/path] ]] , [actionclause:[[null], [null], [null], [count ], [null]]]]";
+        String          resultMustContain =
+        "[dbpath='/db/path/',  [select: [null , album: [/album/path] ]] , [actionclause:[[null], [null], [null], [null], [count groups], [null]]]]";
         ParsedArguments result ;
         String          resultString = null;
         try { result = (new RecursiveParser()).parse(args);
@@ -77,7 +78,7 @@ class RecursiveParserTest
         System.out.println(((new RecursiveParser()).parse(args)).toString());
         assertOutputContains( "[dbpath='/db/path/'",
                               "[select: [size: [min=0,max=10]",
-                              "[actionclause:[[null], [null], [null], [null], [null]]]]");
+                              "[actionclause:[[null], [null], [null], [null], [null], [null]]]");
       }
 
     @Test
@@ -140,9 +141,9 @@ class RecursiveParserTest
     public void testCommand_path_select_size_min_tagUnify_leader()
       { String[] args = {"/db/path/", "select", "size", "min=0", "tag", "leader"};
         System.out.println(((new RecursiveParser()).parse(args)).toString());
-        assertOutputContains( "select: [size: [min=0,max=2147483647]",
-                              "actionclause:[[null], [tagsunifiedby=leadertags]",
-                              "dbpath='/db/path/'");
+        assertOutputContains( "select: [size: [min=0,max=2147483647] , album: [] ]]",
+                              "dbpath='/db/path/'",
+                              "[actionclause:[[null], [tagsunifiedby=leader], [null], [null], [null], [null]]]");
       }
 
     @Test
@@ -151,7 +152,7 @@ class RecursiveParserTest
         System.out.println(((new RecursiveParser()).parse(args)).toString());
         assertOutputContains("[dbpath='/db/path/'",
                              "size: [min=0,max=2147483647",
-                             "album: [] ]]",
+                             "album: []",
                              "tagsunifiedby=intersection"
                             );
       }
@@ -216,7 +217,7 @@ class RecursiveParserTest
       { String[] args = {"/db/path/", "tag", "leader"};
         System.out.println(((new RecursiveParser()).parse(args)).toString());
         assertOutputContains( "dbpath='/db/path/'",
-                              "[actionclause:[[null], [tagsunifiedby=leadertags]",
+                              "[actionclause:[[null], [tagsunifiedby=leader]",
                               "",
                               ""
                             );
@@ -244,6 +245,34 @@ class RecursiveParserTest
                             );
       }
 
+    @Test
+    public void testCommand_path_rating_leader()
+      { String[] args = {"/db/path/", "rating", "leader"};
+        System.out.println(((new RecursiveParser()).parse(args)).toString());
+        assertOutputContains( "dbpath='/db/path/'",
+                              "[actionclause:[[null], [null], [ratingsunifiedby=leaderrating]"
+                             // ,"force error"
+                            );
+      }
+
+    @Test
+    public void testCommand_path_rating_low()
+      { String[] args = {"/db/path/", "rat", "lowest"};
+        System.out.println(((new RecursiveParser()).parse(args)).toString());
+        assertOutputContains( "dbpath='/db/path/'",
+                              "[actionclause:[[null], [null], [ratingsunifiedby=lowest]"
+                            );
+      }
+
+    @Test
+    public void testCommand_path_rating_hi()
+      { String[] args = {"/db/path/", "rating", "hig"};
+        System.out.println(((new RecursiveParser()).parse(args)).toString());
+        assertOutputContains( "dbpath='/db/path/'",
+                              "[actionclause:[[null], [null], [ratingsunifiedby=highest]"
+                              //,"force error"
+                            );
+      }
     @Test
     public void testCommand_select_size_min0_none()
       { String[] args = {"/db/path/",  "select", "size","min=0","none"};

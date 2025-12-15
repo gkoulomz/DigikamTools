@@ -447,6 +447,43 @@ public class GroupNormalizerTest
         assertOutputContains("Selected 12 groups","warning: no actions specified");
       }
 
+
+    @Test
+    public void testMain_select_album___()
+      { System.out.println("\ntestMain_LabelSelector_Union");
+        String[] args = {testDb, "select", "album" ,"/2025/2025_08_26/"};
+        GroupNormalizer.main(args);
+        assertOutputContains("found 3 albums",
+                             "Selected 62 groups",
+                             "warning: no actions specified"
+                             //,"force error"
+                            );
+      }
+
+    @Test
+    public void testMain_select_album55()
+      { System.out.println("\ntestMain_LabelSelector_Union");
+        String[] args = {testDb, "select", "album" ,"/2025/2025_08_27/"};//note that "_" is an sql wild card.
+
+        GroupNormalizer.main(args);
+        assertOutputContains("found 3 albums",
+                             "Selected 55 groups",
+                             "warning: no actions specified"
+                            //,"force error"
+                            );
+      }
+
+    @Test
+    public void testMain_select_album____()
+      { System.out.println("\ntestMain_LabelSelector_Union");
+        String[] args = {testDb, "select", "album" ,"/202"};
+        System.out.println("NYI");
+        GroupNormalizer.main(args);
+        assertOutputContains("found 0 albums", //fixme NYI
+                             "force error");
+      }
+
+
     // --- TagSelector Tests ---
 
     @Test
@@ -615,6 +652,8 @@ public class GroupNormalizerTest
         GroupNormalizer.main(args);
         assertOutputContains("Usage: GroupNormalizer <db_path> {select <selectors>}{<action> [qualifiers...]}");
       }
+
+
 
     // --- Unit Tests for computeGroupUnifiedTags ---
 

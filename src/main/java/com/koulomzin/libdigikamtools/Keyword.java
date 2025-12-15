@@ -1,49 +1,31 @@
 package com.koulomzin.libdigikamtools;
 
 public enum Keyword
-  {
-    AGE_LEADER_SELECTOR("age", "age"),
-    ALBUM_FILTER("album", "alb"),
-    COUNT_GROUPS("count", "cou"),
-    /** Selects Leader by extension precedence */
-    EXTENSION_LEADER_SELECTOR("extension", "ext"),
-    /** A tag/label unification criterion indicating tags/labels for group are intersection
-     * of all group member tags/labels */
-    INTERSECTION_UNIFIER("intersection", "int"),
-    /** Holds Label unification criteria */
-    LABELS_UNIFIED_BY("labelsunifiedby", "lab"), //leader, intersection, union
-    /** Leader Unifica
-     * tion criterion selects the largest image file to be leader */
-    LARGEST_LEADER_SELECTOR("largest", "lar"),
-    /** holds criteria for leader selection */
+  { COUNT_GROUPS("count", "cou"),
+    GROUP_SELECTOR_BY_ALBUM("album", "alb"),
+    GROUP_SELECTOR_BY_SIZE("size", "siz"),
+    GROUP_SELECTOR_BY_SIZE_MAX("maximum", "max"), // qualifier for filtering groups by maximum size */
+    GROUP_SELECTOR_BY_SIZE_MIN("minimum", "min"), /** qualifier for filtering groups by minimum size */
+    LABELS_UNIFIED_BY("labelsunifiedby", "lab"), //leader, intersection, union /** Holds Label unification criteria */
     LEADER_SELECTED_BY("leaderelectedby", "lea"), // extension, age, size
-    /** Tag unification criterion make all images have leader's tags */
-    LEADER_TAG_UNIFIER("leadertags", "lea"), //todo: not unique
-
+    LEADER_SELECTOR_BY_AGE("age", "age"),
+    LEADER_SELECTOR_BY_AGE_NEWEST("newest", "new"),  // A leader selection criterio which picks the newest image file to be leader */
+    LEADER_SELECTOR_BY_AGE_OLDEST("oldest", "old"), // A leader selection criterio which picks the oldest image file to be leader */
+    LEADER_SELECTOR_BY_EXTENSION("extension", "ext"), // Selects Leader by extension precedence *//** A tag/label unification criterion indicating tags/labels for group are intersection  of all group member tags/labels */
+    LEADER_SELECTOR_BY_SIZE("size", "siz"),// Criterion indicates size is used group leader */
+    LEADER_SELECTOR_BY_SIZE_LARGEST("largest", "lar"),// Leader Unifica      * tion criterion selects the largest image file to be leader *//** holds criteria for leader selection */
+    LEADER_SELECTOR_BY_SIZE_SMALLEST("smallest", "sma"),// A leader selection criterio which picks the smallest image file to be leader */
     LIST_GROUPS("listGroups","lis"),//
-    /** qualifier for filtering groups by maximum size */
-    MAX(              "maximum",          "max"),
-    /** qualifier for filtering groups by minimum size */
-    MIN(              "minimum",          "min"),
-    /** A leader selection criterio which picks the newest image file to be leader */
-    NEWEST_LEADER_SELECTOR("newest", "new"),
-    /** Action selector causes a NO-OP */
-   // NONE(             "none",             "non"),
-    /** A leader selection criterio which picks the oldest image file to be leader */
-    OLDEST_LEADER_SELECTOR(           "oldest",           "old"),
-    /** Begins a selection criterion */
-    SELECT(           "select",           "sel"),
-    SIZE_GROUP_SELECTOR("size","siz"),
-    /** Criterion indicates size is used group leader */
-    SIZE_LEADER_SELECTOR("size", "siz"),
-    /** A leader selection criterio which picks the smallest image file to be leader */
-    SMALLEST_LEADER_SELECTOR("smallest", "sma"),
-   /** Introduces tag unification criteria */
-    TAGS_UNIFIED_BY(  "tagsunifiedby",    "tag"), //leader, intersection, union
-    /** A tag unification criterion indicating tags for group are union of all group member tags */
-    UNION_UNIFIER("union", "uni");
-
-    //    boolean matches(Keyword text)
+    RATINGS_UNIFIED_BY("ratingsUnifiedby","rat"),
+    RATINGS_UNIFIED_BY_HIGHEST("highest", "hig"),
+    RATINGS_UNIFIED_BY_LEADER("leaderRating", "lea"), /** Tag unification criterion make all images have leader's tags */
+    RATINGS_UNIFIED_BY_LOWEST("lowest", "low"),
+    SELECT(           "select",           "sel"),/** Begins a selection criterion */
+    TAGS_UNIFIED_BY(  "tagsunifiedby",    "tag"), //leader, intersection, union /** Introduces tag unification criteria */
+    TAG_UNIFIED_BY_INTERSECTION("intersection", "int"),
+    TAGS_UNIFIED_BY_LEADER("leader","lead"),
+    TAGS_UNIFIED_BY_UNION("union", "uni");    /** A tag unification criterion indicating tags for group are union of all group member tags */
+  //    boolean matches(Keyword text)
     //      { return matches(text.keywordText);
     //      }
     boolean matches(String value)

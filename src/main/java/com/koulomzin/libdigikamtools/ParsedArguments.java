@@ -73,30 +73,30 @@ public class ParsedArguments
     String getExtensions()
       {
         String extensions = null;
-        if (getLeaderSelector() == Keyword.EXTENSION_LEADER_SELECTOR)
+        if (getLeaderSelector() == Keyword.LEADER_SELECTOR_BY_EXTENSION)
           {
             extensions = actionClause.getLeaderSelectedClause().getByExtClause().getExtensions();
           }
         return extensions;
       }
 
-    Keyword getUnifyBy()
+    Keyword getTagsUnifyBy()
       {
         Keyword keyword = null;
         if (actionClause != null
             && actionClause.getTagsUnifiedByClause() != null)
-          { RecursiveParser.UnifiedByClause unifyClause = actionClause.getTagsUnifiedByClause();
+          { RecursiveParser.TagsUnifiedByClause unifyClause = actionClause.getTagsUnifiedByClause();
             keyword = unifyClause.getUnifiedBy();
           }
         return keyword;
       }
 
-    Keyword getTagUnifyBy()
+    Keyword getRatingsUnifyBy()
       {
         Keyword keyword = null;
         if (actionClause != null
-            && actionClause.getTagsUnifiedByClause() != null)
-          { RecursiveParser.UnifiedByClause unifyClause = actionClause.getTagsUnifiedByClause();
+            && actionClause.getRatingsUnifiedByClause() != null)
+          { RecursiveParser.RatingsUnifiedByClause unifyClause = actionClause.getRatingsUnifiedByClause();
             if (unifyClause.getUnifiedBy() != null)
               return unifyClause.getUnifiedBy();
           }
@@ -107,9 +107,8 @@ public class ParsedArguments
       {
         Keyword keyword = null;
         if (actionClause != null
-            && actionClause.getLabelsSelecedByClause() != null)
-          {
-            RecursiveParser.UnifiedByClause unifyClause = actionClause.getTagsUnifiedByClause();
+            && actionClause.getLabelsUnifiedByClause() != null)
+          { RecursiveParser.LabelsUnifiedByClause unifyClause = actionClause.getLabelsUnifiedByClause();
             if (unifyClause.getUnifiedBy() != null)
               return unifyClause.getUnifiedBy();
           }
