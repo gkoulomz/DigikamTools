@@ -59,10 +59,10 @@ public class GroupNormalizer
     private static final PrintStream CONSOLE = System.out;
     private static final boolean runningJunit = isJUnitTest();
 
-    private static int tagsAdded = 0;
-    private static int tagsDeleted = 0;
-    private static int imagesReTagged = 0;
-    private static int groupsModified= 0;
+    private  int tagsAdded = 0;
+    private  int tagsDeleted = 0;
+    private  int imagesReTagged = 0;
+    private  int groupsModified= 0;
 
     /**
      * Helper method to check if the code is being run by a JUnit test.
@@ -837,7 +837,9 @@ public class GroupNormalizer
                { normalizer.replaceLeaderOfAllGroups(selectedGroups, parsedArgs);
                }
             normalizer.unifyAllGroupTags(selectedGroups, parsedArgs);
+
             normalizer.unifyAllGroupRatings(selectedGroups, parsedArgs);
+
           }
           catch (IllegalArgumentException e)
             { System.err.println("Argument parsing error: " + e.getMessage());
@@ -855,25 +857,34 @@ public class GroupNormalizer
       }
 
     protected  void listGroups(Map<Integer, List<Integer>> groups) throws SQLException
-      { for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
+      { int memberCount = 0;
+        int tagCount = 0;
+        int groupCount = groups.entrySet().size();
+        for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
         { int leader = group.getKey();
           output(String.format(      "Leader: [%d] %s",leader,getImagePath(leader)));
-          listTagSet(             "              ",leader);
+          memberCount++;
+          tagCount += listTagSet(             "              ",leader);
+          //this is coded so that if ever remove leader from member list, still correct.
           for (int member : group.getValue())
             { if (member != leader)
               { output(String.format("        [%d] %s", member, getImagePath(member)));
-                listTagSet(       "              ",member);
+                tagCount +=  listTagSet(       "              ",member);
+                memberCount++;
               }
             }
         }
+        output(String.format("Listed %d groups with total of %d members and %d tags.",
+                             groupCount, memberCount, tagCount));
       }
 
-    protected void listTagSet(String prefix,int imageId) throws SQLException
+    protected int listTagSet(String prefix,int imageId) throws SQLException
       { TagSet tagSet = getImageTags(imageId);
         for (Tag tag : tagSet)
           { //output(String.format("%s tid:%d pid:%d  %s",prefix,tag.id(),tag.parentId(),tag.name()));
             output(String.format("%s pid:%d tid:%d  %s",prefix,tag.parentId(),tag.id(),tag.name()));
           }
+        return tagSet.size();
       }
     protected  void unifyLabels(Map<Integer, List<Integer>> groups,
                                    ParsedArguments parsedArgs)
@@ -922,7 +933,8 @@ public class GroupNormalizer
             { replaceImageTags(memberImageId, unifiedTags, groupEntry.getKey());//transactional
             }
           }
-        output(String.format("Unified %d groups\n",groups.size()));
+        output(String.format("Unified tags in %d groups: %d tags removed, %d tags added, %d images re-tagged.\n",
+                             groups.size(),tagsDeleted,tagsAdded,imagesReTagged));
       }
 
     protected void unifyAllGroupRatings(Map<Integer, List<Integer>>  groups,
@@ -1008,8 +1020,6 @@ public class GroupNormalizer
               }
             connection.commit();
             currentTags = getImageTags(memberImageId);
-            testOutput(String.format("       after  replace, image %d of group %d has %d tags: %s",
-                                     memberImageId,groupId,currentTags.size(),currentTags));
             //testOutput(String.format("       after replace, found %d tags for image %d: %s",currentTags.size(),memberImageId,currentTags));
             if (tagsToDelete.isEmpty() && tagsToAdd.isEmpty())
               { testOutput(String.format("     = Tags for image %d are already correct. No changes needed.", memberImageId));
@@ -1019,6 +1029,8 @@ public class GroupNormalizer
                 tagsAdded       += tagsToAdd.size();
                 imagesReTagged  += 1;
               }
+            testOutput(String.format("       after  replace, image %d of group %d has %d tags: %s",
+                                     memberImageId,groupId,currentTags.size(),currentTags));
           }
         catch (SQLException e)
           { connection.rollback();
@@ -1107,7 +1119,7 @@ public class GroupNormalizer
         testOutput(String.format("   Unify group %d (size=%d) using %s",leader,group.size(),keyword));
         testOutput(String.format("       (leader=%d) *current* tags[%d]%s",leader,unifiedTags.size(),unifiedTags));
         //in the other cases, gotta do some work
-        if (keyword != Keyword.RATINGS_UNIFIED_BY_LEADER)
+        if (keyword != Keyword.TAGS_UNIFIED_BY_LEADER)
           {// return union or intersection of all tags as unified tags
             for (int memberImageId : group)
               { //for each group member image, get the all the tags.
@@ -1126,8 +1138,8 @@ public class GroupNormalizer
                   }
               } //end of loop over all group member images
           }
-       testOutput(String.format("       (leader=%d) *unified* tags[%d]%s (selector key: %s).",
-                             leader,unifiedTags.size(),unifiedTags,keyword.text ));
+       testOutput(String.format("       (leader=%d) *unified* tags[%d]%s).",
+                             leader,unifiedTags.size(),unifiedTags));
        return unifiedTags;
       }
 
