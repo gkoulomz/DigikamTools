@@ -23,23 +23,38 @@ import java.util.stream.Collectors;
 import static com.koulomzin.libdigikamtools.RangeInt.DEFAULT_SIZE_RANGE;
 
 /**
- * <p>
- * GroupNormalizer class provides for normalizing digikam image groups.
- * <p>It can:
+ * {@link GroupNormalizer} is a tool for normalizing digikam image groups.  <p>Digkam <em>groups</em> are sets of
+ *  closely related images (e.g. raw, tiff, jpg) grouped together as a single item for the
+ * purpose of tagging, rating, etc. The <em>leader</em> of a group is the representative image which is shown by Kigikam
+ * when the rest of the group's members are "hidden". Usually, these appear with "window dressing" around the thumbnail. While the group is hidden in this manner, any ratings or tags applied
+ * to the leader are propagated to all the members.  However, it is possible to change the ratings or tags individually,
+ * leading to inconsistencies within the group.  This leads to confusion and unexpected behaviors in filtering and searches.
+ * Additionally, Digikam does not always allow the user to determine which image (e.g. jpg vs tiff vs. raw) is to be
+ * the leader when a group is formed.  Depending on use cases, this can be an inconvenience.
+ *<p>
+ *   {@link GroupNormalizer} can change the leadership of groups and/or make the ratings and tags of all group members be the same.  It can:
+ *</p>
+ *
  * <ul>
- * <li>modify which member of an image group is the leader</li>
- * <ul><li>The new leader can be choses by its extension's precedence, as defined by a list of extensions
- * provided on the command line. </li>
+ * <li>modify which member of an image group is the group leader </li>
+ * <ul><li>The new leader can be choses by its extension.  A precedence is defined by a list of extensions
+ * provided on the command line, and the member with the highest precedence extension is made leader. </li>
  * <li>The new leader can be chosen by its size relative to other members of the group, i.e. if it
  * is the smallest or the largest member of the group.</li>
  * <li>The new leader can be chosen by its age relative to other members of the group, i.e. if it
  * is the oldest or newest member of the group.</li>
  * </ul>
- * <li>make all image tags within the group be the same</li>
+ * <li>Make tags of all image within the group be the same</li>
  * <ul>
  *   <li>The tags of all members can be made to be the same as the leader's tags.</li>
  *   <li>The tags of all members can be made to be the union of all the group's tags.</li>
  *   <li>The tags of all members can be made to be the intersection of all the group's tags</li>
+ * </ul>
+ * <li>Made ratings of all images within the group be the same:</li>
+ * <ul>
+ *   <li>The ratings of all members can be set to be the same as the leader's rating</li>
+ *   <li>The ratings of all members can be set to the lowest rating found in the group.</li>
+ *   <li>The ratings of all members can be set to the highest rating found in the group</li>
  * </ul>
  * <li>The scope of these actions can be limited in several ways:</li>
  * <ul>
@@ -48,10 +63,10 @@ import static com.koulomzin.libdigikamtools.RangeInt.DEFAULT_SIZE_RANGE;
  *   album or its subalbums.</li>
  * </ul>
  * </ul>
- * The parameters which control GroupNormalizer's behavior can be obtained from the command line
- * via the {@link ParsedArguments} class, or by properly populating {@link ParsedArguments} by
+ * <p>
+ * The parameters which control GroupNormalizer's behavior are passed in by an instance of {@link ParsedArguments}.
+ * This instance can be created by a command line parser like {@link RecursiveParser}, or by
  * any other means.
- *
  *
  */
 public class GroupNormalizer
@@ -63,6 +78,59 @@ public class GroupNormalizer
     private  int tagsDeleted = 0;
     private  int imagesReTagged = 0;
     private  int groupsModified= 0;
+
+    /**
+     * A simple data class to hold essential image information.
+     */
+    protected record ImageInfo(int id, String name, long size)
+      {
+      }
+
+
+    private static void normalize(ParsedArguments parsedArgs)
+      {  GroupNormalizer normalizer = null;
+        try
+          { String dbPath = parsedArgs.getDbPath();
+            normalizer = new GroupNormalizer(dbPath);
+
+            Map<Integer, List<Integer>> selectedGroups = normalizer.getSelectGroups(parsedArgs);
+            // map: leader -> list of groupMembers; were member and leader are imageId's
+            output("Selected " + selectedGroups.size() + " groups");
+            if (selectedGroups.isEmpty())
+              { //output("no groups meet selection criteria");
+                return;
+              }
+
+            RecursiveParser.ActionClause actionClause = parsedArgs.getActionClause();
+            if (actionClause == null  || !actionClause.anActionIsDefined())
+              { output("Warning: no actions specified.");
+                return;
+              }
+            if (actionClause.getListClause() != null)
+              { normalizer.listGroups(selectedGroups);
+              }
+
+            if( actionClause.getLeaderSelectedClause()!=null)
+              { normalizer.replaceLeaderOfAllGroups(selectedGroups, parsedArgs);
+              }
+
+            normalizer.unifyAllGroupTags(selectedGroups, parsedArgs);
+
+            normalizer.unifyAllGroupRatings(selectedGroups, parsedArgs);
+
+          }
+
+        catch (SQLException e)
+          { System.err.println("Database connection failed: " + e.getMessage());
+            e.printStackTrace();
+          }
+        finally
+          { if (normalizer != null)
+            { normalizer.disconnect();
+            }
+          }
+      }
+
 
     /**
      * Helper method to check if the code is being run by a JUnit test.
@@ -157,7 +225,6 @@ public class GroupNormalizer
      * @return A map where the key is the group leader's ID and the value is a list of all member
      * IDs (including the leader).
      */
-    @SuppressWarnings ("unused")
     public Map<Integer, List<Integer>> getAllGroups() throws SQLException
       {
         Map<Integer, List<Integer>> groups = new HashMap<>();
@@ -235,7 +302,6 @@ public class GroupNormalizer
                   Instant instant     = Instant.parse(date + "Z"); // Append 'Z' to indicate UTC
                   return instant.toEpochMilli();
                 }
-
           }
         catch (DateTimeParseException e)
           { output("Error parsing creation date "+date+" for image " + imageId + ": " + e.getMessage());
@@ -247,13 +313,6 @@ public class GroupNormalizer
           }
         return -1;
       }
-
-    /**
-     * A simple data class to hold essential image information.
-     */
-        protected record ImageInfo(int id, String name, long size)
-          {
-          }
 
     /**
      * Retrieves the name and file size for a specific image.
@@ -278,7 +337,13 @@ public class GroupNormalizer
           }
         return null;
       }
-
+    /**
+     * Given an imageId, retieves the path to the album containing the image and returns this path postfixed
+     * with the imageFile name.
+     * @param imageId The id of the image whose path we want
+     * @return The path to this image (in Digikam's album hierarchy), from the collection root.
+     * @throws SQLException If DB complains
+     */
       protected String getImagePath(int imageId) throws SQLException
         { String query = "SELECT Albums.relativePath, Images.name FROM Images INNER JOIN Albums ON Images.album = Albums.id WHERE Images.id = ?";
           try (PreparedStatement pstmt = connection.prepareStatement(query))
@@ -306,7 +371,6 @@ public class GroupNormalizer
      * The LinkedList of contains the tags in descending order from root down to the leaf.
      * @throws SQLException If there is a database error.
      */
-
     protected  TagSet getImageTags(int imageId) throws SQLException
       { String imageTagsQuery =
             "SELECT T.id as TagId, T.name as TagName, T.pid as ParentId, IT.imageid as ImageId"+
@@ -545,18 +609,18 @@ public class GroupNormalizer
      * @param group     A sorted list of image IDs in the group.
      * @return The ID of the new leader.
      */
-    @SuppressWarnings ("unused")
-    protected int getNewLeaderByRotation(int oldLeader, List<Integer> group)
-      {
-        if (group.size() <= 1)
-          {
-            return oldLeader;
-          }
-        Collections.sort(group);
-        int leaderIndex    = group.indexOf(oldLeader);
-        int newLeaderIndex = (leaderIndex + 1) % group.size();
-        return group.get(newLeaderIndex);
-      }
+//    @SuppressWarnings ("unused")
+//    protected int getNewLeaderByRotation(int oldLeader, List<Integer> group)
+//      {
+//        if (group.size() <= 1)
+//          {
+//            return oldLeader;
+//          }
+//        Collections.sort(group);
+//        int leaderIndex    = group.indexOf(oldLeader);
+//        int newLeaderIndex = (leaderIndex + 1) % group.size();
+//        return group.get(newLeaderIndex);
+//      }
 
     /**
      * Updates the database to set a new leader for a group.
@@ -624,7 +688,6 @@ public class GroupNormalizer
      * @param minMax permitted range for group sizes
      * @return hash containing groups whose size is within the specified range, inclusive.
       */
-
     Map<Integer, List<Integer>> filterGroupsBySize(Map<Integer,
                                                    List<Integer>> groups,
                                                    RangeInt minMax)
@@ -642,15 +705,14 @@ public class GroupNormalizer
           }
         return filteredGroups;
       }
+
     /**
      * Filters a map of groups to include only those where all members are in a specific album or
      * its descendants.
-     *
      * @param groups        A map of all groups to be filtered.
      * @param rootAlbumPath The relative path of the album to use as the root for filtering.
      * @return A new map containing only the groups that are within the specified album scope.
      */
-
      Map<Integer, List<Integer>> filterGroupsByAlbum(Map<Integer, List<Integer>> groups,
                                                             String rootAlbumPath) throws SQLException
       { // 1. Get the IDs of all albums within the specified scope (the root album and its
@@ -755,7 +817,6 @@ public class GroupNormalizer
 
     /**
      * Replaces all group leaders according to the qualifiers specified in parsedArgs.
-     *
      * @param groups     the selected groups, passed as a map of group leaders to members.
      * @param parsedArgs The parsed command-line arguments.
      */
@@ -786,69 +847,6 @@ public class GroupNormalizer
         output("Modified " + modifiedGroups + " groups");
       }
 
-    /**
-     *
-     * @param args
-     *
-     *
-     */
-
-    public static void main(String[] args)
-      { if (isJUnitTest())
-          testOutput("Running in JUnit test mode");
-        if (args.length < 2)
-          { output("Usage: GroupNormalizer <db_path> {select <selectors>}{<action> [qualifiers...]}");
-            return;
-          }
-        GroupNormalizer normalizer = null;
-        output("args list: "+Arrays.toString(args));
-        try
-          { RecursiveParser parser     = new RecursiveParser();
-            ParsedArguments parsedArgs = parser.parse(args);
-            output("\nStarting GroupNormalizer " + Arrays.toString(args));
-
-            String dbPath = parsedArgs.getDbPath();
-            normalizer = new GroupNormalizer(dbPath);
-
-            Map<Integer, List<Integer>> selectedGroups = normalizer.getSelectGroups(parsedArgs);
-              // map: leader -> list of groupMembers; were member and leader are imageId's
-            output("Selected " + selectedGroups.size() + " groups");
-            if (selectedGroups.isEmpty())
-              { //output("no groups meet selection criteria");
-                return;
-              }
-
-            RecursiveParser.ActionClause actionClause = parsedArgs.getActionClause();
-            if (actionClause == null  || !actionClause.anActionIsDefined())
-              { output("Warning: no actions specified.");
-                return;
-              }
-            if (actionClause.getListClause() != null)
-                      { normalizer.listGroups(selectedGroups);
-                      }
-
-            if( actionClause.getLeaderSelectedClause()!=null)
-               { normalizer.replaceLeaderOfAllGroups(selectedGroups, parsedArgs);
-               }
-            normalizer.unifyAllGroupTags(selectedGroups, parsedArgs);
-
-            normalizer.unifyAllGroupRatings(selectedGroups, parsedArgs);
-
-          }
-          catch (IllegalArgumentException e)
-            { System.err.println("Argument parsing error: " + e.getMessage());
-              e.printStackTrace();
-            }
-          catch (SQLException e)
-          { System.err.println("Database connection failed: " + e.getMessage());
-            e.printStackTrace();
-          }
-          finally
-            { if (normalizer != null)
-                { normalizer.disconnect();
-                }
-            }
-      }
 
     protected  void listGroups(Map<Integer, List<Integer>> groups) throws SQLException
       { int memberCount = 0;
@@ -1037,7 +1035,13 @@ public class GroupNormalizer
           { connection.setAutoCommit(true);
           }
         }
-
+    /**
+     * makes all ratings to be the same within each group passed in.
+     * @param groups  The hash entry containing a list of group leaders.
+     * @param parsedArgs Controls how the group-wide rating is selected.
+     * @return The number of images whose rating was modified.
+     * @throws SQLException DB being DB
+     */
     protected int unifyAllGroupRatings(Map<Integer, List<Integer>> groups, //list of members in group
                                         ParsedArguments parsedArgs)
                                         throws SQLException
@@ -1045,8 +1049,7 @@ public class GroupNormalizer
 
         int replacedRatingCount = 0;
         if (keyword == null)
-          {throw new IllegalArgumentException("No Ratings keyword specified for unifyRatings");
-          }
+          {return -1; }
         for (Map.Entry<Integer, List<Integer>> groupEntry : groups.entrySet())
           { int leader = groupEntry.getKey();
             replacedRatingCount += unifyGroupRatings(leader, groupEntry.getValue(), keyword);
@@ -1233,6 +1236,32 @@ public class GroupNormalizer
       }
 
 
+    /**
+     * Entry point for processing from a command line.
+     *
+     * @param args
+     *
+     *
+     */
+
+    public static void main(String[] args)
+      { if (isJUnitTest())
+        testOutput("Running in JUnit test mode");
+        if (args.length < 2)
+          { output("Usage: GroupNormalizer <db_path> {select <selectors>...}{<action> [qualifiers...]}");
+            return;
+          }
+       output("args list: "+Arrays.toString(args));
+       ParsedArguments parsedArgs = null;
+       try {parsedArgs = (new RecursiveParser()).parse(args);}
+       catch (IllegalArgumentException e)
+          { System.err.println("Argument parsing error: " + e.getMessage());
+            e.printStackTrace();
+            return;
+          }
+        output("\nStarting GroupNormalizer " + Arrays.toString(args));
+        normalize(parsedArgs);
+      }
     public static String conditionPath(String path, String escape)
       { return path.replaceAll("_","|_");
       }
