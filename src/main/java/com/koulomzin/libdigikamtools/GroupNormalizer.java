@@ -718,8 +718,7 @@ public class GroupNormalizer
                                         Set<Integer> allowedAlbumIds) throws SQLException
       {
         if (groupMembers.isEmpty())
-          {
-            return true; //??I will consider the empty list of image ids to always be in scope??
+          { return true; //??I will consider the empty list of image ids to always be in scope??
           }
 
         // Prepare a query to get the album for all images in the group at once.
@@ -810,11 +809,6 @@ public class GroupNormalizer
 
             String dbPath = parsedArgs.getDbPath();
             normalizer = new GroupNormalizer(dbPath);
-            //output("Successfully connected to the database.");
-            
-//todo: structure all the following correctly
-
-            //RecursiveParser.SelectGroupsClause selectClause = parsedArgs.getSelectClause();
 
             Map<Integer, List<Integer>> selectedGroups = normalizer.getSelectGroups(parsedArgs);
               // map: leader -> list of groupMembers; were member and leader are imageId's
@@ -937,28 +931,30 @@ public class GroupNormalizer
                              groups.size(),tagsDeleted,tagsAdded,imagesReTagged));
       }
 
-    protected void unifyAllGroupRatings(Map<Integer, List<Integer>>  groups,
-                                        ParsedArguments              parsedArgs)
-                                        throws SQLException
-      { Keyword  keyword = parsedArgs.getRatingsUnifyBy();
-        if (keyword == null) // no tag unification requested.
-          { return;
-          }
+//    protected void unifyAllGroupRatings(Map<Integer, List<Integer>>  groups,
+//                                        ParsedArguments              parsedArgs)
+//                                        throws SQLException
+//      { xxxx
+//        Keyword  keyword = parsedArgs.getRatingsUnifyBy();
+//        if (keyword == null) // no rating unification requested.
+//          { return;
+//          }
+//
+//        testOutput(String.format("start Unify ratings for %d groups",groups.size()));
+//        //Iterate over each entr (containin leader & group) in groups map
+//        for (Map.Entry<Integer, List<Integer>> groupEntry : groups.entrySet())
+//          { int leaderImageId = groupEntry.getKey();
+//            TagSet unifiedTags = computeUnifiedTagsForGoupList(leaderImageId,
+//                                                               groupEntry.getValue(),//group members list
+//                                                               parsedArgs);
+//            // for each image in the groups, re-write it's tags to be the unified tags
+//            for (int memberImageId : groupEntry.getValue())
+//              { replaceImageTags(memberImageId, unifiedTags, groupEntry.getKey());//transactional
+//              }
+//          }
+//        output(String.format("Unified %d groups\n",groups.size()));
+//      }
 
-        testOutput(String.format("start Unify tags for %d groups",groups.size()));
-        //Iterate over each entr (containin leader & group) in groups map
-        for (Map.Entry<Integer, List<Integer>> groupEntry : groups.entrySet())
-          { int leaderImageId = groupEntry.getKey();
-            TagSet unifiedTags = computeUnifiedTagsForGoupList(leaderImageId,
-                                                               groupEntry.getValue(),//group members list
-                                                               parsedArgs);
-            // for each image in the groups, re-write it's tags to be the unified tags
-            for (int memberImageId : groupEntry.getValue())
-              { replaceImageTags(memberImageId, unifiedTags, groupEntry.getKey());//transactional
-              }
-          }
-        output(String.format("Unified %d groups\n",groups.size()));
-      }
 
 
     /**
@@ -1041,57 +1037,150 @@ public class GroupNormalizer
           { connection.setAutoCommit(true);
           }
         }
-//        String deleteQuery = "DELETE FROM ImageTags WHERE imageid = ?";
-//        String insertQuery = "INSERT INTO ImageTags (imageid, tagid) VALUES (?, ?)";
-//        int deleted = 0;
-//        int added = 0;
-//        connection.setAutoCommit(false);//start TXN
-//        TagSet tagSet = getImageTags(memberImageId);
-//        output(String.format("before replace, found %d tags for image %d",tagSet.size(),memberImageId));
-//        try { PreparedStatement deleteStmt = connection.prepareStatement(deleteQuery);
-//              deleteStmt.setInt(1, memberImageId);
-//              deleted = deleteStmt.executeUpdate();
-//              testOutput(String.format("     deleted %d tags from group %d",deleted,memberImageId));
-//              tagSet=getImageTags(memberImageId);
-//              output(String.format("after delete, found %d tags for image %d",tagSet.size(),memberImageId));
-//
-//              PreparedStatement insertStmt = connection.prepareStatement(insertQuery);
-//              String tags = "";
-//              for (Tag tag : unifiedTags)
-//                { insertStmt.setInt(1, memberImageId);
-//                  insertStmt.setInt(2, tag.id());
-//                  insertStmt.addBatch();
-//                  if (tags != "")
-//                    { tags += ", ";
-//                    }
-//                  tags += tag.toString();
-//                  added++;
-//                 // testOutput("Adding tag: " + tag+" to image " + memberImageId);
-//                }
-//              int[] results = insertStmt.executeBatch();
-//              connection.commit();//one commit per  image.
-//              output("batch results: "+ results);
-//              testOutput(String.format("     image %d assigned %d tags: %s",
-//                                   memberImageId,
-//                                   unifiedTags.size(),
-//                                   tags));
-//              output(String.format("replaced %d tags of imageId %d with %d unified tags",
-//                                   deleted,memberImageId,added));
-//           }
-//        catch (SQLException e)
-//          { connection.rollback();
-//            output("SqlException: "+e.getMessage());
-//            throw e;
-//          }
-//        finally
-//          { connection.setAutoCommit(true);
-//          }
 
+    protected int unifyAllGroupRatings(Map<Integer, List<Integer>> groups, //list of members in group
+                                        ParsedArguments parsedArgs)
+                                        throws SQLException
+      { Keyword keyword = parsedArgs.getRatingsUnifyBy();
 
+        int replacedRatingCount = 0;
+        if (keyword == null)
+          {throw new IllegalArgumentException("No Ratings keyword specified for unifyRatings");
+          }
+        for (Map.Entry<Integer, List<Integer>> groupEntry : groups.entrySet())
+          { int leader = groupEntry.getKey();
+            replacedRatingCount += unifyGroupRatings(leader, groupEntry.getValue(), keyword);
+          }
+        return replacedRatingCount;
+      }
 
+    protected int unifyGroupRatings(int leader,
+                                    List<Integer> group, //list of members in group
+                                    Keyword keyword)
+                                  throws SQLException
+      { Map<Integer, ArrayList<Integer>> ratingsBuckets = new HashMap<>();
+        int leaderRating   = getImageIdsByRating(leader, group, ratingsBuckets);//populates buckets, identifies leader
+        // find highes & lowest ratings
+        int highestRating = Integer.MIN_VALUE;
+        int lowestRating  = Integer.MAX_VALUE;
+        for (int rating : ratingsBuckets.keySet())//find highest & lowest rating
+          { if (!ratingsBuckets.get(rating).isEmpty())
+              { if (rating > highestRating)  { highestRating = rating;}
+                if (rating < lowestRating)   { lowestRating  = rating;}
+              }
+          }
+
+        int chosenRating = Integer.MIN_VALUE;
+        //remove imageId's that do not have to be changed from buckets.
+        //will update the rest.
+        switch (keyword)
+          { case RATINGS_UNIFIED_BY_HIGHEST:
+              { ratingsBuckets.get(highestRating).clear();
+                chosenRating = highestRating;
+                testOutput(String.format("Group[%6d] highest rating is %d",leader,highestRating));
+                break;
+              }
+            case RATINGS_UNIFIED_BY_LOWEST:
+              { ratingsBuckets.get(lowestRating).clear();
+                chosenRating = lowestRating;
+                testOutput(String.format("Group[%6d] lowest rating is %d",leader,lowestRating));
+                break;
+              }
+            case RATINGS_UNIFIED_BY_LEADER:
+              { ratingsBuckets.get(leaderRating).clear();
+                chosenRating = leaderRating;
+                testOutput(String.format("Group leader[%6d] rating %d will be used for all members",leader,leaderRating));
+                break;
+              }
+            default:
+              { throw new IllegalArgumentException("Unknown rating selector: "
+                                                   + keyword + " in unifyTags");
+              }
+          }
+
+        int replacedRatingCount = replaceImageRating(ratingsBuckets, chosenRating);
+        if (replacedRatingCount > 0)
+          { testOutput(String.format("   Replaced %d images with rating %d",
+                                 replacedRatingCount, chosenRating));
+          }
+        else
+          { testOutput(String.format("      All image ratings are already %d.",chosenRating));
+          }
+        return replacedRatingCount;
+      }
+
+    protected int replaceImageRating(Map<Integer, ArrayList<Integer>> ratingsBuckets,
+                                      int newRating)
+                                      throws SQLException
+      { //update all remaining buckets with the chosen rating
+        int replacedRatingCount = 0;
+        String insertQuery  = "UPDATE ImageInformation SET rating = ? WHERE imageid = ?";
+        try
+          { connection.setAutoCommit(false);// -- BEGIN TRANSACTION --
+            try (PreparedStatement pstmt = connection.prepareStatement(insertQuery))
+              { for (int rating : ratingsBuckets.keySet())
+                  { for (int imageId : ratingsBuckets.get(rating))
+                      { pstmt.setInt(1, rating);
+                        pstmt.setInt(2, imageId);
+                        pstmt.addBatch();
+                        replacedRatingCount++;
+                        testOutput(String.format("     replace rating of image %d from %d to %d",
+                          imageId, rating, newRating));
+                      }
+                    }
+                pstmt.executeBatch();
+                connection.commit();// -- COMMIT TRANSACTION --
+              }
+            catch (SQLException e)
+              { connection.rollback(); // -- ROLLBACK TRANSACTION --
+                throw e;
+              }
+            finally
+              { connection.setAutoCommit(true);
+              }
+          }
+          catch (SQLException e)
+            { output("SqlException: " + e.getMessage());
+              throw e;
+            }
+        return replacedRatingCount;
+      }
+    private int getImageIdsByRating(int leader,
+                                     List<Integer> group,
+                                     Map<Integer, ArrayList<Integer>> ratingsBuckets)
+                                    throws SQLException
+      { int leaderRating = Integer.MIN_VALUE;
+        String imageIdPlaceholders = String.join(",",
+                                                 Collections.nCopies(group.size(), "?"));
+        String imageInfoRatingsQuery = "SELECT imageid, rating FROM ImageInformation "
+                                       +"WHERE imageid IN (" + imageIdPlaceholders + ")";
+        //re-intialize arraylist for each leader
+        for (int i = -1; i <= 5; i++)
+          { ratingsBuckets.put(i, new ArrayList<>());
+          }
+
+        try (PreparedStatement pstmt = connection.prepareStatement(imageInfoRatingsQuery))
+          { for (int i = 0; i < group.size(); i++)
+              { pstmt.setInt(i + 1, group.get(i));
+              }
+
+            try (ResultSet rs = pstmt.executeQuery())
+              { while (rs.next())
+                  { ratingsBuckets.get(rs.getInt("rating")).add(rs.getInt("imageid"));
+                    if (rs.getInt("imageid") == leader)
+                      { leaderRating = rs.getInt("rating");
+                      }
+                  }
+              }
+          }
+        if (leaderRating == Integer.MIN_VALUE)
+          { throw new SQLException("Could not find leader in group");
+          }
+        return leaderRating;
+      }
     /**
-     * Computes the unified tags for a  group.
-    */
+                                                    * Computes the unified tags for a  group.
+                                                   */
     protected  TagSet computeUnifiedTagsForGoupList(int leader,
                                                     List<Integer> group, //list of members in group
                                                     ParsedArguments parsedArgs)

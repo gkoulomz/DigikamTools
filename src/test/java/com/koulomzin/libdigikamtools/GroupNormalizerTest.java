@@ -562,6 +562,47 @@ public class GroupNormalizerTest
                               //,"force error"
                             );
       }
+    @Test
+    public void testMain_Rating_Unifier_Leader()
+      { System.out.println("\ntestMain_Rating_Unifier_Leader");
+        String[] args = {testDb, "select", "album" ,"/2006_09_06 - Test Targets/", "rating", "leader"};
+        GroupNormalizer.main(args);
+        assertOutputContains("parameters=[/2006_09_06 - test targets%]",
+                             "found album 28 with path /2006_09_06 - test targets",
+                             "found album 29 with path /2006_09_06 - test targets/cr2",
+                             "found album 30 with path /2006_09_06 - test targets/srgb",
+                             "found 3 albums under /2006_09_06 - test targets",
+                             "selected 12 groups",
+                             "group leader[   464] rating 0 will be used for all members",
+                             "image ratings are already 0.",
+                             "group leader[   465] rating 0 will be used for all members",
+                             "image ratings are already 0.",
+                             "group leader[   466] rating 0 will be used for all members",
+                             "replace rating of image 492 from 5 to 0",
+                             "replaced 1 images with rating 0",
+                             "group leader[   483] rating 2 will be used for all members",
+                             "replace rating of image 495 from 1 to 2",
+                             "replaced 1 images with rating 2",
+                             "group leader[   458] rating 0 will be used for all members",
+                             "image ratings are already 0.",
+                             "group leader[   474] rating 1 will be used for all members",
+                             "replace rating of image 493 from 2 to 1",
+                             "replaced 1 images with rating 1",
+                             "group leader[   459] rating 0 will be used for all members",
+                             "image ratings are already 0.",
+                             "group leader[   475] rating 2 will be used for all members",
+                             "image ratings are already 2.",
+                             "group leader[   460] rating 0 will be used for all members",
+                             "image ratings are already 0.",
+                             "group leader[   461] rating 0 will be used for all members",
+                             "image ratings are already 0.",
+                             "group leader[   462] rating 0 will be used for all members",
+                             "image ratings are already 0.",
+                             "group leader[   463] rating 0 will be used for all members",
+                             "image ratings are already 0."
+                            //,"force error"
+                            );
+      }
 
     @Test
     public void testMain_TagSelector_Union()//validated
