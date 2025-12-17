@@ -1248,7 +1248,8 @@ public class GroupNormalizer
       { if (isJUnitTest())
         testOutput("Running in JUnit test mode");
         if (args.length < 2)
-          { output("Usage: GroupNormalizer <db_path> {select <selectors>...}{<action> [qualifiers...]}");
+          { output("Usage: java -jar GroupNormalizer.jar <db_path> {select <selectors>...}{<action> [qualifiers...]}");
+            output(RecursiveParser.help());
             return;
           }
        output("args list: "+Arrays.toString(args));
