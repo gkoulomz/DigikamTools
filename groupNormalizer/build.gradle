@@ -1,0 +1,43 @@
+plugins {
+    id 'java-library'
+}
+
+java {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+}
+
+dependencies {
+    // Use the latest stable SQLite JDBC driver
+    implementation 'org.xerial:sqlite-jdbc:3.45.1.0'
+    // Suppress SLF4J warning by adding a no-operation logger
+    implementation 'org.slf4j:slf4j-nop:2.0.12'
+
+    // Import the JUnit 5 BOM to manage dependency versions
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+
+    // Use the JUnit 5 Jupiter API for writing tests and the engine for running them
+    testImplementation 'org.junit.jupiter:junit-jupiter-api'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine'
+}
+
+// Tell Gradle to use the JUnit 5 platform to run tests
+test {
+    useJUnitPlatform()
+}
+
+// Configuration to create a runnable JAR with dependencies
+jar {
+    archiveBaseName = 'groupNormalizer'
+    manifest {
+        attributes(
+            'Main-Class': 'com.koulomzin.libdigikamtools.GroupNormalizer'
+        )
+    }
+    // Collect all runtime dependencies and unzip them into the JAR
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    // Handle duplicate files from dependencies (like META-INF/MANIFEST.MF)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
