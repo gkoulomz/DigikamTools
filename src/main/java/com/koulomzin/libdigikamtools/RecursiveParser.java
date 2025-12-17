@@ -1,3 +1,10 @@
+/*
+ * Copyright (c) 2025.  George Koulomzin
+ * This source code is licensed under the MIT license found in the
+ * LICENSE file in the root directory of this source tree.
+ *
+ */
+
 package com.koulomzin.libdigikamtools;
 
 import java.io.PrintStream;
@@ -7,9 +14,10 @@ import java.util.Locale;
 /**
  Parser for GroupNormalizer.
  <p>
- GroupNormalizer is a class for normalizing digikam image groups.  <p>Digkam <em>groups</em> are sets of
+ GroupNormalizer is a class for normalizing digikam image groups in <em>digikam4.db</em>.
+ <p>Digkam <em>groups</em> are sets of
   closely related images (e.g. raw, tiff, jpg) grouped together as a single item for the
- purpose of tagging, rating, etc. The <em>leader</em> of a group is the representative image which is shown by Kigikam
+ purpose of tagging, rating, etc. The <em>leader</em> of a group is the representative image which is shown by digikam
  when the rest of the group's members are "hidden". Usually, these appear with "window dressing" around the thumbnail. While the group is hidden in this manner, any ratings or tags applied
  to the leader are propagated to all the members.  However, it is possible to change the ratings or tags individually,
  leading to inconsistencies within the group.  This leads to confusion and unexpected behaviors in filtering and searches.
@@ -52,7 +60,8 @@ import java.util.Locale;
  <b>IMPORTANT NOTE:</b> GroupNormalizer changes ONLY database entries.  It DOES NOT change anything
  in the file system.  It is your responsibility to make Digikam write the changed attributes
  out to the image sidecars (or the image files).  Select all the modified images.  Then, in the main menu, select
- <em>Items</em> >  <em>write metadata to file</em>.  This can also be done under <em>album</em> .
+ <em>Items</em> >  <em>write metadata to file</em>.  This can also be done under <em>album</em>
+ and <em>tools</em> > <em>maintenance</em> > <em>sync data</em>.
 
  <p>
  <p> The general form for invoking {@link GroupNormalizer} is as follows:
@@ -128,11 +137,11 @@ public class RecursiveParser
   { ParsedArguments parsedArgs = null;
     private static final String help =
     """
-    GroupNormalizer is a class for normalizing digikam image groups.
+    GroupNormalizer is a class for normalizing digikam image groups in digikam4db.
     
     Digkam groups are sets of closely related images (e.g. raw, tiff, jpg) grouped together 
     as a single item for the purpose of tagging, rating, etc. The leader of a group is the 
-    representative image which is shown by Kigikam when the rest of the group's members are 
+    representative image which is shown by digikam when the rest of the group's members are 
     "hidden". Usually, these appear with "window dressing" around the thumbnail. While the group 
     is hidden in this manner, any ratings or tags applied to the leader are propagated to all the 
     members. However, it is possible to change the ratings or tags individually, leading to 
