@@ -68,6 +68,12 @@ import static com.koulomzin.libdigikamtools.RangeInt.DEFAULT_SIZE_RANGE;
  * This instance can be created by a command line parser like {@link RecursiveParser}, or by
  * any other means.
  *
+ * IMPORTANT NOTE: GroupNormalizer changes ONLY database entries.  It DOES NOT change anything
+ * in the file system.  It is your responsibility to make Digikam write the changed attributes
+ * out to the image sidecars (or the image files).  Select all the modified images.  Then, in the main menu, select
+ * <em>Items</em> >  <em>write metadata to file</em>.  This can also be done under <em>album</em> .
+ *
+ *
  */
 public class GroupNormalizer
   {
@@ -125,7 +131,8 @@ public class GroupNormalizer
                 }
                 normalizer.listGroups(selectedGroups);
               }
-
+            if (modifiedCount > 0)
+              output("\n IMPORTANT:  Don't forget to synchronize your changes in Digikam!!\n");
           }
 
         catch (SQLException e)

@@ -47,6 +47,13 @@ import java.util.Locale;
    album or its subalbums.</li>
  </ul>
  </ul>
+
+
+ <b>IMPORTANT NOTE:</b> GroupNormalizer changes ONLY database entries.  It DOES NOT change anything
+ in the file system.  It is your responsibility to make Digikam write the changed attributes
+ out to the image sidecars (or the image files).  Select all the modified images.  Then, in the main menu, select
+ <em>Items</em> >  <em>write metadata to file</em>.  This can also be done under <em>album</em> .
+
  <p>
  <p> The general form for invoking {@link GroupNormalizer} is as follows:
   <p> java -jar {pathToJarFile}libDigikamTools.jar {arguments}
