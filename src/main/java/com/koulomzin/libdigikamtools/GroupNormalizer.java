@@ -88,7 +88,8 @@ public class GroupNormalizer
 
 
     private static void normalize(ParsedArguments parsedArgs)
-      {  GroupNormalizer normalizer = null;
+      { GroupNormalizer normalizer = null;
+        int modifiedCount = 0;
         try
           { String dbPath = parsedArgs.getDbPath();
             normalizer = new GroupNormalizer(dbPath);
@@ -97,8 +98,7 @@ public class GroupNormalizer
             // map: leader -> list of groupMembers; were member and leader are imageId's
             output("Selected " + selectedGroups.size() + " groups");
             if (selectedGroups.isEmpty())
-              { //output("no groups meet selection criteria");
-                return;
+              { return;
               }
 
             RecursiveParser.ActionClause actionClause = parsedArgs.getActionClause();
@@ -106,17 +106,25 @@ public class GroupNormalizer
               { output("Warning: no actions specified.");
                 return;
               }
-            if (actionClause.getListClause() != null)
-              { normalizer.listGroups(selectedGroups);
-              }
+//            if (actionClause.getListClause() != null)
+//              { normalizer.listGroups(selectedGroups);
+//              }
 
             if( actionClause.getLeaderSelectedClause()!=null)
-              { normalizer.replaceLeaderOfAllGroups(selectedGroups, parsedArgs);
+              { modifiedCount += normalizer.replaceLeaderOfAllGroups(selectedGroups, parsedArgs);
               }
 
-            normalizer.unifyAllGroupTags(selectedGroups, parsedArgs);
+            modifiedCount += normalizer.unifyAllGroupTags(selectedGroups, parsedArgs);
 
-            normalizer.unifyAllGroupRatings(selectedGroups, parsedArgs);
+            modifiedCount += normalizer.unifyAllGroupRatings(selectedGroups, parsedArgs);
+
+            if (actionClause.getListClause() != null)
+              { if (modifiedCount > 0)
+                { testOutput("reload groups");
+                  selectedGroups = normalizer.getSelectGroups(parsedArgs);
+                }
+                normalizer.listGroups(selectedGroups);
+              }
 
           }
 
@@ -820,7 +828,7 @@ public class GroupNormalizer
      * @param groups     the selected groups, passed as a map of group leaders to members.
      * @param parsedArgs The parsed command-line arguments.
      */
-    void replaceLeaderOfAllGroups(Map<Integer, List<Integer>> groups,//Map (leader -> listOfMembers); all are member id's
+    int replaceLeaderOfAllGroups(Map<Integer, List<Integer>> groups,//Map (leader -> listOfMembers); all are member id's
                                   ParsedArguments parsedArgs)
       { int modifiedGroups = 0;
         //RecursiveParser.SelectGroupsClause selector = parsedArgs.getSelectClause();
@@ -839,12 +847,12 @@ public class GroupNormalizer
                   { testOutput("New leader would be same as old; do nothing.");
                   }
               } catch (SQLException e)
-              {
-                output("Database group update failure: " + e.getMessage());
+              { output("Database group update failure: " + e.getMessage());
                 System.exit(-1);
               }
           }//end of groups loop
         output("Modified " + modifiedGroups + " groups");
+        return modifiedGroups;
       }
 
 
@@ -900,17 +908,19 @@ public class GroupNormalizer
      * <Li>Make all tags of the groups be the union of original tags of the group;</Li>
      * <p>In all cases above, we are talking about "logical" tags, i.e nodes of the tag tree
      * implied by the <code>Tags</code> table.  See the <code>Tags</code> class for more info.
-     * @param groups  map of groups whose tags will be unified.
+     *
+     * @param groups     map of groups whose tags will be unified.
      * @param parsedArgs The parsed command-line arguments which contain the selector which
      *                   will be used to unify the tags.
+     * @return count of modified groups.
      * @throws SQLException If there is a database error.
      */
-    protected void unifyAllGroupTags(Map<Integer, List<Integer>>  groups,
-                                     ParsedArguments              parsedArgs)
+    protected int unifyAllGroupTags(Map<Integer, List<Integer>>  groups,
+                                    ParsedArguments              parsedArgs)
                           throws SQLException
       { Keyword  keyword = parsedArgs.getTagsUnifyBy();
         if (keyword == null) // no tag unification requested.
-          { return;
+          { return 0;
           }
 
         testOutput(String.format("start Unify tags for %d groups",groups.size()));
@@ -923,10 +933,12 @@ public class GroupNormalizer
             // for each image in the groups, re-write it's tags to be the unified tags
             for (int memberImageId : groupEntry.getValue())
             { replaceImageTags(memberImageId, unifiedTags, groupEntry.getKey());//transactional
+
             }
           }
         output(String.format("Unified tags in %d groups: %d tags removed, %d tags added, %d images re-tagged.\n",
                              groups.size(),tagsDeleted,tagsAdded,imagesReTagged));
+        return imagesReTagged;
       }
 
 //    protected void unifyAllGroupRatings(Map<Integer, List<Integer>>  groups,
@@ -1049,7 +1061,7 @@ public class GroupNormalizer
 
         int replacedRatingCount = 0;
         if (keyword == null)
-          {return -1; }
+          {return 0; }
         for (Map.Entry<Integer, List<Integer>> groupEntry : groups.entrySet())
           { int leader = groupEntry.getKey();
             replacedRatingCount += unifyGroupRatings(leader, groupEntry.getValue(), keyword);

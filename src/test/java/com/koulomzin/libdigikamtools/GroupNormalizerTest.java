@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests for the argument parsing and initialization logic in GroupNormalizer's main method.
+ * Tests 48 different command line scenarios.
  */
 public class GroupNormalizerTest
   {
@@ -209,13 +210,27 @@ public class GroupNormalizerTest
       }
 
     @Test
-    public void testMain_groupeaderSelector_SizeSmallest_withSelect()
-      { System.out.println("\ntestMain_groupeaderSelector_SizeSmallest_withSelect");
-        String[] args = {testDb, "select", "album", "/just2", "leader", "size=smallest"};
+    public void testMain_GroupLeaderSelector_SizeLargest_withSelect_list()
+      { System.out.println("\ntestMain_GroupLeaderSelector_SizeLargest_withSelect");
+        String[] args = {testDb, "select", "album", "/just2", "leader", "size=largest","list"};
         GroupNormalizer.main(args);
         assertOutputContains("Found 3 albums under /just2",
                              "Selected 1 groups",
-                             "modified 1 groups");
+                             "modified 0 groups",
+                            "Listed 1 groups with total of 2 members and 4 tags"
+                            //,"force error"
+                            );
+      }
+    @Test
+    public void testMain_groupeaderSelector_SizeSmallest_withSelect_list()
+      { System.out.println("\ntestMain_groupeaderSelector_SizeSmallest_withSelect_list");
+        String[] args = {testDb, "select", "album", "/just2", "leader", "size=smallest","list"};
+        GroupNormalizer.main(args);
+        assertOutputContains("Found 3 albums under /just2",
+                             "Selected 1 groups",
+                             "modified 1 groups"
+                            //,"forced error"
+                             );
       }
 
     @Test
@@ -859,7 +874,7 @@ public class GroupNormalizerTest
       { System.out.println("\ntestMain_UsageMessage_TooFewArguments");
         String[] args = {testDb};
         GroupNormalizer.main(args);
-        assertOutputContains("Usage: GroupNormalizer <db_path> {select <selectors>...}{<action> [qualifiers...]}");
+        assertOutputContains("Usage: java -jar GroupNormalizer.jar <db_path> {select <selectors>...}{<action> [qualifiers...]}");
       }
 
 
