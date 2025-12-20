@@ -14,17 +14,21 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.text.SimpleDateFormat;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.stream.Collectors;
 
 import static com.koulomzin.libdigikamtools.RangeInt.DEFAULT_SIZE_RANGE;
@@ -650,8 +654,8 @@ public class GroupNormalizer
      * and creating new relations pointing to the new leader.
      * The operation is performed in a transaction to ensure atomicity.
      *
-     * @param group    The map entry representing the group.
-     * @param newLeader    The ID of the new leader.
+     * @param group    The map entry representing the group; contains a list of member imageId's.
+     * @param newLeader    The imageId of the new leader.
      * @return A new Map.Entry representing the updated group.
      */
     @SuppressWarnings ("unused")
@@ -687,6 +691,7 @@ public class GroupNormalizer
                   }
                 pstmt.executeBatch();
               }
+            forceSync(groupMembers);// sub transaction
 
             // -- COMMIT TRANSACTION --
             connection.commit();
@@ -696,9 +701,9 @@ public class GroupNormalizer
             connection.rollback();
             throw e;
           } finally
-          {
-            connection.setAutoCommit(true);
-          }
+            {
+              connection.setAutoCommit(true);
+            }
         return newGroup;
       }
 
@@ -786,7 +791,7 @@ public class GroupNormalizer
                     "relativePath"));
                   }
               }
-            output("Found " + albumIds.size() + " albums under " + albumPath);
+            output("Found " + albumIds.size() + " albums at " + albumPath);
           }
         return albumIds;
       }
@@ -842,7 +847,7 @@ public class GroupNormalizer
      * @param groups     the selected groups, passed as a map of group leaders to members.
      * @param parsedArgs The parsed command-line arguments.
      */
-    int replaceLeaderOfAllGroups(Map<Integer, List<Integer>> groups,//Map (leader -> listOfMembers); all are member id's
+    protected int replaceLeaderOfAllGroups(Map<Integer, List<Integer>> groups,//Map (leader -> listOfMembers); all are member id's
                                   ParsedArguments parsedArgs)
       { int modifiedGroups = 0;
         //RecursiveParser.SelectGroupsClause selector = parsedArgs.getSelectClause();
@@ -955,29 +960,69 @@ public class GroupNormalizer
         return imagesReTagged;
       }
 
-//    protected void unifyAllGroupRatings(Map<Integer, List<Integer>>  groups,
-//                                        ParsedArguments              parsedArgs)
-//                                        throws SQLException
-//      { xxxx
-//        Keyword  keyword = parsedArgs.getRatingsUnifyBy();
-//        if (keyword == null) // no rating unification requested.
-//          { return;
-//          }
-//
-//        testOutput(String.format("start Unify ratings for %d groups",groups.size()));
-//        //Iterate over each entr (containin leader & group) in groups map
-//        for (Map.Entry<Integer, List<Integer>> groupEntry : groups.entrySet())
-//          { int leaderImageId = groupEntry.getKey();
-//            TagSet unifiedTags = computeUnifiedTagsForGoupList(leaderImageId,
-//                                                               groupEntry.getValue(),//group members list
-//                                                               parsedArgs);
-//            // for each image in the groups, re-write it's tags to be the unified tags
-//            for (int memberImageId : groupEntry.getValue())
-//              { replaceImageTags(memberImageId, unifiedTags, groupEntry.getKey());//transactional
-//              }
-//          }
-//        output(String.format("Unified %d groups\n",groups.size()));
-//      }
+    /**
+     * Creates a new top-level tag with the specified name if it does not yet exist,
+     * and associates it with each image in the provided list.
+     *
+     * @param tagName  The name of the tag to create/associate.
+     * @param imageIds The list of image IDs.
+     * @return The ID of the tag.
+     * @throws SQLException If a database error occurs.
+     */
+    protected int createAndAssociateTag(String tagName, List<Integer> imageIds) throws SQLException
+      { if (imageIds == null || imageIds.isEmpty())
+        { return -1; }
+
+        //lool for a top level tag with "tagName".
+        int tagId = -1;
+        String selectQuery = "SELECT id FROM Tags WHERE name = ? AND pid = 0";
+        try (PreparedStatement pstmt = connection.prepareStatement(selectQuery))
+          { pstmt.setString(1, tagName);
+            try (ResultSet rs = pstmt.executeQuery())
+              { if (rs.next())
+                  { tagId = rs.getInt("id");
+                  }
+              }
+          }
+        //create one if not found
+        if (tagId == -1)
+          { String insertQuery = "INSERT INTO Tags (pid, name) VALUES (0, ?)";
+            try (PreparedStatement pstmt = connection.prepareStatement(insertQuery, Statement.RETURN_GENERATED_KEYS))
+              { pstmt.setString(1, tagName);
+                pstmt.executeUpdate();
+                try (ResultSet rs = pstmt.getGeneratedKeys())
+                  { if (rs.next())
+                      { tagId = rs.getInt(1);
+                        testOutput("Created new top-level tag: " + tagName + " (id=" + tagId + ")");
+                      }
+                  }
+              }
+          }
+
+        if (tagId != -1 && imageIds != null && !imageIds.isEmpty())
+          { String associateQuery = "INSERT OR IGNORE INTO ImageTags (imageid, tagid) VALUES (?, ?)";
+            boolean previousAutoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try (PreparedStatement pstmt = connection.prepareStatement(associateQuery))
+              { for (int imageId : imageIds)
+                  { pstmt.setInt(1, imageId);
+                    pstmt.setInt(2, tagId);
+                    pstmt.addBatch();
+                  }
+                pstmt.executeBatch();
+                connection.commit();
+                testOutput("Associated tag '" + tagName + "' with " + imageIds.size() + " images.");
+              }
+            catch (SQLException e)
+              { connection.rollback();
+                throw e;
+              }
+            finally
+              { connection.setAutoCommit(previousAutoCommit);
+              }
+          }
+        return tagId;
+      }
 
 
 
@@ -999,7 +1044,8 @@ public class GroupNormalizer
     protected void replaceImageTags(int memberImageId, TagSet unifiedTags, int groupId) throws SQLException
         { connection.setAutoCommit(false);
           try
-          { TagSet currentTags = getImageTags(memberImageId);
+          { boolean tagsModified = false;
+            TagSet currentTags = getImageTags(memberImageId);
             testOutput(String.format("       before replace, image %d of group %d has %d tags: %s",
                                      memberImageId,groupId,currentTags.size(),currentTags));
             // 2. Calculate which tags to DELETE (in current, but not in unified)
@@ -1018,6 +1064,7 @@ public class GroupNormalizer
                       { deleteStmt.setInt(1, memberImageId);
                         deleteStmt.setInt(2, tag.id());
                         deleteStmt.addBatch();
+                        tagsModified = true;
                       }
                     deleteStmt.executeBatch();
                     testOutput(String.format("     - Removed %d tags from image %d",
@@ -1033,15 +1080,21 @@ public class GroupNormalizer
                       { insertStmt.setInt(1, memberImageId);
                         insertStmt.setInt(2, tag.id());
                         insertStmt.addBatch();
+                        tagsModified = true;
                       }
                     insertStmt.executeBatch();
                     testOutput(String.format("     + Added %d tags to image %d", tagsToAdd.size(), memberImageId));
                   }
               }
+            if (tagsModified )
+              { ArrayList<Integer> memberImageIds = new ArrayList<>();
+                memberImageIds.add(memberImageId);
+                forceSync(memberImageIds);
+              }
             connection.commit();
             currentTags = getImageTags(memberImageId);
             //testOutput(String.format("       after replace, found %d tags for image %d: %s",currentTags.size(),memberImageId,currentTags));
-            if (tagsToDelete.isEmpty() && tagsToAdd.isEmpty())
+            if (!tagsModified)
               { testOutput(String.format("     = Tags for image %d are already correct. No changes needed.", memberImageId));
               }
             else
@@ -1061,6 +1114,88 @@ public class GroupNormalizer
           { connection.setAutoCommit(true);
           }
         }
+
+    /** This method makes digikam think the specified images need to be synchronized
+     * with the file system.  It does so by setting the image's modification date in Images table into the future (1. yr).
+     * Conseqently, next time digikam starts, it will see that the image date in the DB is "more recent"
+     * than the image date in the file system, and it will flag this image for synchronization.
+     * @param imageIds List of imageId whose Images rows modification date will be pushed into future.
+     * @throws SQLException if update fails.
+     */
+      protected void forceSync(List<Integer> imageIds)
+                              throws SQLException
+        { createAndAssociateTag("SyncRequired", imageIds);
+
+          //Date syncDate = addToDate(new Date(),  Duration.ofDays(365));
+          //setImageTimeStamp(imageIds, syncDate, 1);
+        }
+    /**
+     * Given a list of imageId's, updates modification date of each row whose imageId is in the list
+     * and sets status = 1, meaning the record has been modified.
+     *
+     * @param imageIds         List of ids for Images rows whose modificationDate is to be set.
+     * @param modificationDate The new modification date.
+     * @param status           new status value for the row
+     * @throws SQLException if the operation fails.
+     */
+    protected void setImageTimeStamp(List<Integer> imageIds,
+                                     Date modificationDate,
+                                     int status) throws SQLException
+      { if (imageIds == null || imageIds.isEmpty())
+          return;
+
+        // digiKam 8.x expects ISO8601 format: YYYY-MM-DDTHH:MM:SS
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS");
+        sdf.setTimeZone(TimeZone.getDefault());
+        String formattedDate = sdf.format(modificationDate);
+
+        String query = "UPDATE Images SET modificationDate = ?, status = ? , uniqueHash = NULL WHERE id = ?";
+
+        boolean previousAutoCommit = connection.getAutoCommit();
+        try (PreparedStatement pstmt = connection.prepareStatement(query))
+          { if (previousAutoCommit)
+              { connection.setAutoCommit(false);
+              }
+
+            for (Integer id : imageIds)
+              { pstmt.setString(1, formattedDate);
+                pstmt.setInt(2, status);
+                pstmt.setInt(3, id);
+                pstmt.addBatch();
+              }
+
+            pstmt.executeBatch();
+
+            if (previousAutoCommit)
+              { connection.commit();
+              }
+
+            output("Successfully updated " + imageIds.size() + " image modification dates.");
+          } catch (SQLException e)
+          { if (previousAutoCommit)
+              { connection.rollback();
+              }
+            output("Database error during forceSync: " + e.getMessage());
+            throw e;
+          } finally
+          { if (previousAutoCommit)
+              { connection.setAutoCommit(true);
+              }
+          }
+      }
+
+    /** Adds an Interval to a Date.
+     *
+     * @param date      The initial date
+     * @param interval  Inteval to add
+     * @return          Date = initialDate + Interval.
+     */
+    protected Date addToDate(Date date, Duration interval)
+      { Instant instant = date.toInstant();
+        Instant newInstant = instant.plus(interval);
+        return Date.from(newInstant);
+      }
+
     /**
      * makes all ratings to be the same within each group passed in.
      * @param groups  The hash entry containing a list of group leaders.
@@ -1142,22 +1277,27 @@ public class GroupNormalizer
                                       int newRating)
                                       throws SQLException
       { //update all remaining buckets with the chosen rating
+        int replacedImageCount = 0;
         int replacedRatingCount = 0;
+        ArrayList<Integer> modifiedImageIds = new ArrayList<>();
         String insertQuery  = "UPDATE ImageInformation SET rating = ? WHERE imageid = ?";
         try
           { connection.setAutoCommit(false);// -- BEGIN TRANSACTION --
             try (PreparedStatement pstmt = connection.prepareStatement(insertQuery))
               { for (int rating : ratingsBuckets.keySet())
-                  { for (int imageId : ratingsBuckets.get(rating))
-                      { pstmt.setInt(1, rating);
+                  { replacedRatingCount++;
+                    for (int imageId : ratingsBuckets.get(rating))
+                      { pstmt.setInt(1, newRating);
                         pstmt.setInt(2, imageId);
                         pstmt.addBatch();
-                        replacedRatingCount++;
-                        testOutput(String.format("     replace rating of image %d from %d to %d",
+                        replacedImageCount++;
+                        output(String.format("     replace rating of image %d from %d to %d",
                           imageId, rating, newRating));
                       }
-                    }
+                   modifiedImageIds.addAll(ratingsBuckets.get(rating));
+                  }
                 pstmt.executeBatch();
+                forceSync(modifiedImageIds);
                 connection.commit();// -- COMMIT TRANSACTION --
               }
             catch (SQLException e)
@@ -1172,7 +1312,9 @@ public class GroupNormalizer
             { output("SqlException: " + e.getMessage());
               throw e;
             }
-        return replacedRatingCount;
+        //output(String.format("replaced %d ratings in %d images",
+        //                     replacedRatingCount,replacedImageCount));
+        return replacedImageCount;
       }
     private int getImageIdsByRating(int leader,
                                      List<Integer> group,
@@ -1187,8 +1329,7 @@ public class GroupNormalizer
         for (int i = -1; i <= 5; i++)
           { ratingsBuckets.put(i, new ArrayList<>());
           }
-
-        try (PreparedStatement pstmt = connection.prepareStatement(imageInfoRatingsQuery))
+         try (PreparedStatement pstmt = connection.prepareStatement(imageInfoRatingsQuery))
           { for (int i = 0; i < group.size(); i++)
               { pstmt.setInt(i + 1, group.get(i));
               }

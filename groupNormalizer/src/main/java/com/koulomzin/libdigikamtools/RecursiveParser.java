@@ -137,7 +137,7 @@ public class RecursiveParser
   { ParsedArguments parsedArgs = null;
     private static final String help =
     """
-    GroupNormalizer is a class for normalizing digikam image groups in digikam4db.
+    GroupNormalizer is a class for normalizing digikam image groups in digikam4.db.
     
     Digkam groups are sets of closely related images (e.g. raw, tiff, jpg) grouped together 
     as a single item for the purpose of tagging, rating, etc. The leader of a group is the 
@@ -245,32 +245,7 @@ public class RecursiveParser
     public static String help() {return help;}
 
 
-    public static String wrapText(String text, int lineLength) {
-      if (text == null) return "";
-      StringBuilder sb = new StringBuilder();
-      BreakIterator boundary = BreakIterator.getLineInstance(Locale.US);
-      boundary.setText(text);
 
-      int start = boundary.first();
-      int end = boundary.next();
-      int currentLineLength = 0;
-
-      while (end != BreakIterator.DONE) {
-        String word = text.substring(start, end);
-
-        // If adding the word exceeds the limit, insert newline
-        if (currentLineLength + word.length() > lineLength) {
-          sb.append(System.lineSeparator());
-          currentLineLength = 0;
-        }
-
-        sb.append(word);
-        currentLineLength += word.length();
-        start = end;
-        end = boundary.next();
-      }
-      return sb.toString();
-    }
     public ParsedArguments parse(String[] args)
       { return parsedArgs = new ParsedArguments(this, args) ;}
   
@@ -279,17 +254,14 @@ public class RecursiveParser
 
 
     class ActionClause
-      { final Keyword[] actions = {Keyword.LEADER_SELECTED_BY,Keyword.TAGS_UNIFIED_BY,Keyword.LABELS_UNIFIED_BY};
-        private LeaderSelectedByClause  leaderSelectedClause  = null;
+      { private LeaderSelectedByClause  leaderSelectedClause  = null;
         private TagsUnifiedByClause     tagsUnifiedByClause   = null;
         private RatingsUnifiedByClause  ratingsUnifiedByClause = null;
         private LabelsUnifiedByClause   labelsUnifiedByClause = null;
         private ListClause             listClause            = null;
         private CountClause             countClause           = null;
-        public Keyword[]              getActions()
-          {
-            return actions;
-          }
+        private OptionsClause           optionsClause         = null;
+
         public LeaderSelectedByClause getLeaderSelectedClause()
           { return leaderSelectedClause;
           }
@@ -326,8 +298,13 @@ public class RecursiveParser
                   {countClause = new CountClause();}
                 if (argll.matchesFirst(Keyword.LIST_GROUPS))
                   { listClause = new ListClause(); }
-                if (! anActionIsDefined())
-                  { output("WARNING: No Action Clause supplied:" + argll.toString());
+                if (argll.isNotEmpty())
+                  { output(String.format("WARNING: '%s' is not recognized as an action.",
+                                         argll.getFirst()));
+                    break;
+                  }
+                if (!anActionIsDefined())
+                  { output("WARNING: No Action Clause has been recognized:" + argll.toString());
                     break;
                   }
               }
@@ -349,6 +326,15 @@ public class RecursiveParser
                                +"], ["+countClause
                                +"], ["+ listClause
                                +"]]";}
+      }
+    class OptionsClause
+      { private final Keyword[] keywords= {Keyword.MARK_MODIFIED};
+        private final boolean markModified;
+        public OptionsClause()
+          { argll.require(keywords[0]).consume();
+            markModified = true;
+          }
+        public String toString() {return "mark modified";}
       }
 
     class ListClause

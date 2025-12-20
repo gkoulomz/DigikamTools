@@ -1,6 +1,6 @@
 # Digikam Group Normalizer
 
-A tool for normalizing image groups in the Digikam database.
+A tool for normalizing image groups in the Digikam (digkikam4.db) database.
 
 ## Description
 

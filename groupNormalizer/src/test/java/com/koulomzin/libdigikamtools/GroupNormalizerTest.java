@@ -65,9 +65,9 @@ public class GroupNormalizerTest
     private final String          liveDBPath     =  "c:/users/george/documents/photolocal/digikamDB/";
     private final String          largeTestDBPath=  "c:/users/george/documents/photolocal/DigikamTEST_large/";
     private final String          dbName         =  "digikam4";
-    private final String          largeTestDb = largeTestDBPath+dbName+".db";
-    private final boolean         restoreDBPriorToEachTEST = true;
-    private String  testDb;     //this is what the code will use
+    private final String  largeTestDb            = largeTestDBPath+dbName+".db";
+    private final boolean restoreDBAfterEachTEST = false;
+    private String        testDb;     //this is what the code will use
 
 
     @BeforeEach
@@ -84,7 +84,7 @@ public class GroupNormalizerTest
         //as a rule, avoid chaning this db, since it would be too hard
         //to get the same results each time
 
-        if (restoreDBPriorToEachTEST)
+        if (restoreDBAfterEachTEST)
           { File tempDBFile = File.createTempFile(useDBName,
                                                   ".db",
                                                   new File(useDbPath));
@@ -211,7 +211,7 @@ public class GroupNormalizerTest
       { System.out.println("\ntestMain_GroupLeaderSelector_SizeLargest_withSelect");
         String[] args = {testDb, "select", "album", "/just2", "leader", "size=largest"};
         GroupNormalizer.main(args);
-        assertOutputContains("Found 3 albums under /just2",
+        assertOutputContains("Found 3 albums at /just2",
                              "Selected: null",
                              "modified 0 groups");
       }
@@ -221,7 +221,7 @@ public class GroupNormalizerTest
       { System.out.println("\ntestMain_GroupLeaderSelector_SizeLargest_withSelect");
         String[] args = {testDb, "select", "album", "/just2", "leader", "size=largest","list"};
         GroupNormalizer.main(args);
-        assertOutputContains("Found 3 albums under /just2",
+        assertOutputContains("Found 3 albums at /just2",
                              "Selected 1 groups",
                              "modified 0 groups",
                             "Listed 1 groups with total of 2 members and 4 tags"
@@ -233,7 +233,7 @@ public class GroupNormalizerTest
       { System.out.println("\ntestMain_groupeaderSelector_SizeSmallest_withSelect_list");
         String[] args = {testDb, "select", "album", "/just2", "leader", "size=smallest","list"};
         GroupNormalizer.main(args);
-        assertOutputContains("Found 3 albums under /just2",
+        assertOutputContains("Found 3 albums at /just2",
                              "Selected 1 groups",
                              "modified 1 groups"
                             //,"forced error"
@@ -409,7 +409,7 @@ public class GroupNormalizerTest
       {  System.out.println("\ntestMain_all_in_tree");
         String[] args = {testDb, "select", "album", "/2006_09_06 - Test Targets"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 3 albums under /2006_09_06 - test targets",
+        assertOutputContains("found 3 albums at /2006_09_06 - test targets",
                              "Selected 11 groups",
                              "warning: no actions specified");
       }
@@ -419,7 +419,7 @@ public class GroupNormalizerTest
       {  System.out.println("\ntestMain_Select_SizeMax100");
         String[] args = {testDb, "select", "album", "/2006_09_06 - Test Targets", "select", "size", "max=100"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 3 albums under /2006_09_06 - test targets",
+        assertOutputContains("found 3 albums at /2006_09_06 - test targets",
                              "Selected 11 groups",
                              "warning: no actions specified");
       }
@@ -429,7 +429,7 @@ public class GroupNormalizerTest
       {  System.out.println("\ntestMain_Select_SizeMax3");
         String[] args = {testDb, "select", "album", "/2006_09_06 - Test Targets", "size", "max=3"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 3 albums under /2006_09_06 - test targets",
+        assertOutputContains("found 3 albums at /2006_09_06 - test targets",
                              "Selected 10 groups",
                              "warning: no actions specified"
                             //,"force error"
@@ -441,7 +441,7 @@ public class GroupNormalizerTest
       {  System.out.println("\ntestMain_Select_SizeMax4_10");
         String[] args = {testDb, "select", "album", "/2006_09_06 - Test Targets", "size", "min=4","max=10"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 3 albums under /2006_09_06 - test targets",
+        assertOutputContains("found 3 albums at /2006_09_06 - test targets",
                              "Selected 1 groups",
                              "warning: no actions specified"
                             //,"force error"
@@ -456,7 +456,7 @@ public class GroupNormalizerTest
       {  System.out.println("\ntestMain_Select_SizeMax1");
         String[] args = {testDb, "select", "album", "/2006_09_06 - Test Targets",  "size", "max=1"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 3 albums under /2006_09_06 - test targets",
+        assertOutputContains("found 3 albums at /2006_09_06 - test targets",
                              "Selected 0 groups"
                              //"warning: no actions specified"//fixme: why did this not come up?
                             //,"force error"
@@ -468,7 +468,7 @@ public class GroupNormalizerTest
       {  System.out.println("\ntestMain_Select_SizeMax2");
         String[] args = {testDb, "select", "album", "/2006_09_06 - Test Targets",  "size", "max=2"};
         GroupNormalizer.main(args);
-        assertOutputContains("found 3 albums under /2006_09_06 - test targets",
+        assertOutputContains("found 3 albums at /2006_09_06 - test targets",
                              "Selected 10 groups",
                              "warning: no actions specified"
                             //,"force error"
@@ -558,7 +558,7 @@ public class GroupNormalizerTest
         String[] args = {testDb, "select", "album" ,"/2025/2025_08_27/"};//note that "_" is an sql wild card.
 
         GroupNormalizer.main(args);
-        assertOutputContains("found 3 albums under /2025/2025_08_27",
+        assertOutputContains("found 3 albums at /2025/2025_08_27",
                              "Selected 10 groups",
                              "warning: no actions specified"
                             //,"force error"
@@ -572,7 +572,7 @@ public class GroupNormalizerTest
         System.out.println("NYI");
         GroupNormalizer.main(args);
         assertOutputContains("Album path = /202",
-                             "Found 32 albums under /202",
+                             "Found 32 albums at /202",
                              "Selected 293 groups"
                             // ,"force error"
                             );
@@ -667,7 +667,7 @@ public class GroupNormalizerTest
                              "found album 28 with path /2006_09_06 - test targets",
                              "found album 29 with path /2006_09_06 - test targets/cr2",
                              "found album 30 with path /2006_09_06 - test targets/srgb",
-                             "found 3 albums under /2006_09_06 - test targets",
+                             "found 3 albums at /2006_09_06 - test targets",
                              "selected 11 groups",
                              "group leader[   464] rating 0 will be used for all members",
                              "all image ratings are already 0.",
@@ -712,7 +712,7 @@ public class GroupNormalizerTest
                              "found album 28 with path /2006_09_06 - test targets",
                              "found album 29 with path /2006_09_06 - test targets/cr2",
                              "found album 30 with path /2006_09_06 - test targets/srgb",
-                             "found 3 albums under /2006_09_06 - test targets",
+                             "found 3 albums at /2006_09_06 - test targets",
                              "selected 11 groups",
                              "group[   464] lowest rating is 0",
                              "all image ratings are already 0.",
@@ -759,7 +759,7 @@ public class GroupNormalizerTest
                              "found album 28 with path /2006_09_06 - test targets",
                              "found album 29 with path /2006_09_06 - test targets/cr2",
                              "found album 30 with path /2006_09_06 - test targets/srgb",
-                             "found 3 albums under /2006_09_06 - test targets",
+                             "found 3 albums at /2006_09_06 - test targets",
                              "selected 11 groups",
                              "group[   464] highest rating is 0",
                              "all image ratings are already 0.",
