@@ -65,14 +65,17 @@ public class GroupNormalizerTest
     private final String          liveDBPath     =  "c:/users/george/documents/photolocal/digikamDB/";
     private final String          largeTestDBPath=  "c:/users/george/documents/photolocal/DigikamTEST_large/";
     private final String          dbName         =  "digikam4";
-    private final String  largeTestDb            = largeTestDBPath+dbName+".db";
-    private final boolean restoreDBAfterEachTEST = false;
-    private String        testDb;     //this is what the code will use
+    private final String          largeTestDb    = largeTestDBPath+dbName+".db";
+    private final boolean         restoreDBAfterEachTEST = true;
+    private String                testDb;     //this is what the code will use
 
 
     @BeforeEach
     public void setUp() throws IOException
       {
+        if (!restoreDBAfterEachTEST)
+          { System.out.println("\n\n==============================\n WARNING DB CHANGES WILL STICK \n================================");
+          }
         setUpStreams();
 
         // can fiddle with the name too

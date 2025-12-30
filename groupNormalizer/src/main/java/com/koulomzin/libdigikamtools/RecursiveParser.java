@@ -624,7 +624,7 @@ public class RecursiveParser
               path = path.substring(1);
             if (path.endsWith("/"))
               path = path.substring(0,path.length()-1);
-             output("parsed path = "+path);
+             //output("parsed path = "+path);
           }
         AlbumClause(String s)    {path = s;}
         public String toString()

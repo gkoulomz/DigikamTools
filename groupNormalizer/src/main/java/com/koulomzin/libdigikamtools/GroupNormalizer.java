@@ -91,10 +91,10 @@ public class GroupNormalizer
     private static final PrintStream CONSOLE = System.out;
     private static final boolean runningJunit = isJUnitTest();
 
-    private  int tagsAdded = 0;
-    private  int tagsDeleted = 0;
-    private  int imagesReTagged = 0;
-    private  int groupsModified= 0;
+    private  int tagsAddedCount   = 0;
+    private  int tagsDeletedCount    = 0;
+    private  int imagesReTaggedCount = 0;
+    private  int groupsModifiedCount = 0;
 
     /**
      * A simple data class to hold essential image information.
@@ -247,6 +247,7 @@ public class GroupNormalizer
 
     /**
      * Fetches all image groups from the database, organizing them by their group leader.
+     * Read-only w.r.t DB, does not wrap work in txn.
      *
      * @return A map where the key is the group leader's ID and the value is a list of all member
      * IDs (including the leader).
@@ -312,7 +313,7 @@ public class GroupNormalizer
 
     /**
      * Retrieves the creation date for a specific image.
-     *
+     * Read-only w.r.t DB, does not wrap work in txn.
      * @param imageId The ID of the image.
      * @return The creation date as a milliseconds of epoch, or -1 if not found. Assumes Zulu.
      */
@@ -342,7 +343,7 @@ public class GroupNormalizer
 
     /**
      * Retrieves the name and file size for a specific image.
-     *
+     * Read-only w.r.t DB, does not wrap work in txn.
      * @param imageId The ID of the image.
      * @return An ImageInfo object, or null if not found.
      */
@@ -366,6 +367,7 @@ public class GroupNormalizer
     /**
      * Given an imageId, retieves the path to the album containing the image and returns this path postfixed
      * with the imageFile name.
+     *  Read-only w.r.t DB, does not wrap work in txn.
      * @param imageId The id of the image whose path we want
      * @return The path to this image (in Digikam's album hierarchy), from the collection root.
      * @throws SQLException If DB complains
@@ -388,6 +390,7 @@ public class GroupNormalizer
         }
     /**
      * Retrieves the tags paths associated with a specified image.
+     *  Read-only w.r.t DB, does not wrap work in txn.
      * @param imageId Image whose tag paths we want. Note that the image only hold the
      *                "leaf" node of a tag path.  To get the whole path (which, logically
      *                speaking is the actual real "tag"), one has to navigate up the tree
@@ -652,8 +655,8 @@ public class GroupNormalizer
      * Updates the database to set a new leader for a group.
      * This is done by deleting all existing relations for the old group leader
      * and creating new relations pointing to the new leader.
-     * The operation is performed in a transaction to ensure atomicity.
-     *
+     * The operation wraps its work in a new transaction if a transaction is not already running.
+     * 
      * @param group    The map entry representing the group; contains a list of member imageId's.
      * @param newLeader    The imageId of the new leader.
      * @return A new Map.Entry representing the updated group.
@@ -669,14 +672,13 @@ public class GroupNormalizer
         List<Integer> groupMembers  = group.getValue();
         Map.Entry<Integer,List<Integer>> newGroup ;
 
+        boolean previousAutoCommit = connection.getAutoCommit();
+        boolean transactionWasAlreadyRunning = !previousAutoCommit;
         try
-          { // -- BEGIN TRANSACTION --
-            connection.setAutoCommit(false);
-
+          { connection.setAutoCommit(false);
             // Delete old group entries
             try (PreparedStatement pstmt = connection.prepareStatement(deleteQuery))
-              {
-                pstmt.setInt(1, oldLeader);
+              { pstmt.setInt(1, oldLeader);
                 pstmt.executeUpdate();
               }
 
@@ -691,18 +693,21 @@ public class GroupNormalizer
                   }
                 pstmt.executeBatch();
               }
-            forceSync(groupMembers);// sub transaction
+            forceSync(groupMembers);//joins this txn
 
             // -- COMMIT TRANSACTION --
-            connection.commit();
+            if (!transactionWasAlreadyRunning)
+              connection.commit();
             newGroup = new AbstractMap.SimpleEntry<>(newLeader, groupMembers);
-          } catch (SQLException e)
+          }
+        catch (SQLException e)
           { // -- ROLLBACK TRANSACTION --
-            connection.rollback();
+            if (!transactionWasAlreadyRunning)
+              connection.rollback();
             throw e;
-          } finally
-            {
-              connection.setAutoCommit(true);
+          }
+        finally
+            { connection.setAutoCommit(previousAutoCommit);
             }
         return newGroup;
       }
@@ -768,7 +773,7 @@ public class GroupNormalizer
      * Finds the specified album and all its descendants by path, returning their collective IDs.
      * As per the specification, the album hierarchy is determined by the relativePath string.
      * An album is considered a descendant if its path starts with the root album's path.
-     *
+     * Read-only w.r.t DB, does not wrap work in txn.
      * @param albumPath The relative path of the starting album (e.g., "/2024").
      * @return A set of all album IDs for the given album and its descendants.
      */
@@ -798,7 +803,7 @@ public class GroupNormalizer
 
     /**
      * Checks if all images in a group belong to a set of allowed album IDs.
-     *
+     * Operation is Read-only w.r.t DB and does not wrap its work in txn.
      * @param groupMembers    A list of image IDs in the g
      * @param allowedAlbumIds A set of album IDs that are in scope.
      * @return true if all images are in scope, false otherwise.
@@ -941,7 +946,7 @@ public class GroupNormalizer
         if (keyword == null) // no tag unification requested.
           { return 0;
           }
-
+        ArrayList<Integer> modifiedImages = new ArrayList<>();
         testOutput(String.format("start Unify tags for %d groups",groups.size()));
        //Iterate over each entr (containin leader & group) in groups map
         for (Map.Entry<Integer, List<Integer>> groupEntry : groups.entrySet())
@@ -951,18 +956,28 @@ public class GroupNormalizer
                                                                parsedArgs);
             // for each image in the groups, re-write it's tags to be the unified tags
             for (int memberImageId : groupEntry.getValue())
-            { replaceImageTags(memberImageId, unifiedTags, groupEntry.getKey());//transactional
+              { boolean modified = replaceImageTags(memberImageId,
+                                                    unifiedTags,
+                                                    groupEntry.getKey());//transactional
+                if (modified)
+                  modifiedImages.add(memberImageId);//keep track images whose tags changed.
+              } //end of images in group loop
+          }//end of groups in hash entry
 
-            }
+        if (!modifiedImages.isEmpty())
+          { forceSync(modifiedImages);//transactional
+            // todo: might be able to add the tags in raplaceImageTags()
           }
+
         output(String.format("Unified tags in %d groups: %d tags removed, %d tags added, %d images re-tagged.\n",
-                             groups.size(),tagsDeleted,tagsAdded,imagesReTagged));
-        return imagesReTagged;
+                             groups.size(), tagsDeletedCount, tagsAddedCount, imagesReTaggedCount));
+        return imagesReTaggedCount;
       }
 
     /**
      * Creates a new top-level tag with the specified name if it does not yet exist,
      * and associates it with each image in the provided list.
+     *  The operation wraps its work in a transaction if a transaction is not already running.
      *
      * @param tagName  The name of the tag to create/associate.
      * @param imageIds The list of image IDs.
@@ -972,8 +987,46 @@ public class GroupNormalizer
     protected int createAndAssociateTag(String tagName, List<Integer> imageIds) throws SQLException
       { if (imageIds == null || imageIds.isEmpty())
         { return -1; }
+        //start txn
+        boolean previousAutoCommit = connection.getAutoCommit();
+        boolean transactionAlreadyRunning = !previousAutoCommit;
+        connection.setAutoCommit(false);
 
-        //lool for a top level tag with "tagName".
+        int tagId = assureTopLevelTagExists(tagName);
+
+        String associateQuery = "INSERT OR IGNORE INTO ImageTags (imageid, tagid) VALUES (?, ?)";
+        try (PreparedStatement pstmt = connection.prepareStatement(associateQuery))
+          { for (int imageId : imageIds)
+              { pstmt.setInt(1, imageId);
+                pstmt.setInt(2, tagId);
+                pstmt.addBatch();
+              }
+            pstmt.executeBatch();
+            if (!transactionAlreadyRunning)
+              connection.commit();
+            testOutput("Associated tag '" + tagName + "' with " + imageIds.size() + " images.");
+          }
+        catch (SQLException e)
+          { if (!transactionAlreadyRunning)
+              connection.rollback();
+            throw e;
+          }
+        finally
+          { connection.setAutoCommit(previousAutoCommit);
+          }
+
+        return tagId;
+      }
+    /**
+     * Assures that a tag with name tagName and parentId = 0 exists; if not creates one.
+     * Assumes it is inside a transaction
+     * @param tagName
+     * @return the id of the tag with this name.
+     * @throws SQLException
+     */
+    private int assureTopLevelTagExists(String tagName) throws SQLException
+      {//fixme: turn this into a quasi-transaction.
+        //look for a top level tag with "tagName".
         int tagId = -1;
         String selectQuery = "SELECT id FROM Tags WHERE name = ? AND pid = 0";
         try (PreparedStatement pstmt = connection.prepareStatement(selectQuery))
@@ -984,6 +1037,7 @@ public class GroupNormalizer
                   }
               }
           }
+
         //create one if not found
         if (tagId == -1)
           { String insertQuery = "INSERT INTO Tags (pid, name) VALUES (0, ?)";
@@ -998,39 +1052,15 @@ public class GroupNormalizer
                   }
               }
           }
-
-        if (tagId != -1 && imageIds != null && !imageIds.isEmpty())
-          { String associateQuery = "INSERT OR IGNORE INTO ImageTags (imageid, tagid) VALUES (?, ?)";
-            boolean previousAutoCommit = connection.getAutoCommit();
-            connection.setAutoCommit(false);
-            try (PreparedStatement pstmt = connection.prepareStatement(associateQuery))
-              { for (int imageId : imageIds)
-                  { pstmt.setInt(1, imageId);
-                    pstmt.setInt(2, tagId);
-                    pstmt.addBatch();
-                  }
-                pstmt.executeBatch();
-                connection.commit();
-                testOutput("Associated tag '" + tagName + "' with " + imageIds.size() + " images.");
-              }
-            catch (SQLException e)
-              { connection.rollback();
-                throw e;
-              }
-            finally
-              { connection.setAutoCommit(previousAutoCommit);
-              }
-          }
         return tagId;
       }
-
-
 
     /**
      * Updates the tags associated with an image in the database.
      * Removes all ImageTags entries referring to Image with Key memberImageId
      * Inserts a new set of ImageTags entries based on the unifiedTags.
-     * The deletion and insertion are done within a single transaction.
+     *  The operation wraps its work in a new transaction if a transaction is not already running.
+     *  Thus the deletion and insertion are atomic.
      *
      * @param memberImageId The ID of the image whose tags are being updated.
      * @param unifiedTags   Definitions of new tags to replace the old.  This argument is a
@@ -1039,22 +1069,27 @@ public class GroupNormalizer
      *                      last path element need be updated.  The rest of the path is implied by
      *                      the tag tree defined in the Tags table by following parent links.
      * @param groupId  The id of the group leader.
+     * @return    True iff a tag of this image was modified.
      * @throws SQLException If there is a database error.
      */
-    protected void replaceImageTags(int memberImageId, TagSet unifiedTags, int groupId) throws SQLException
-        { connection.setAutoCommit(false);
+    protected boolean replaceImageTags(int memberImageId, TagSet unifiedTags, int groupId) throws SQLException
+        { boolean tagsModified = false;
+          boolean previousAutoCommit = connection.getAutoCommit();
+          boolean transactionAlreadyRunning = !previousAutoCommit;
+          connection.setAutoCommit(false);
           try
-          { boolean tagsModified = false;
-            TagSet currentTags = getImageTags(memberImageId);
+          { final TagSet currentTags = getImageTags(memberImageId);
             testOutput(String.format("       before replace, image %d of group %d has %d tags: %s",
                                      memberImageId,groupId,currentTags.size(),currentTags));
             // 2. Calculate which tags to DELETE (in current, but not in unified)
             TagSet tagsToDelete = new TagSet(currentTags);
-            tagsToDelete.removeAll(unifiedTags);
+            boolean tagsRemoved = tagsToDelete.removeAll(unifiedTags);
 
             // 3. Calculate which tags to ADD (in unified, but not in current)
             TagSet tagsToAdd = new TagSet(unifiedTags);
-            tagsToAdd.removeAll(currentTags);
+            boolean tagsAdded = tagsToAdd.removeAll(currentTags);
+
+            //todo: could add the sync tag here if tagsRemoved || tagsAdded
 
             // 4. Batch DELETE the specific tags that are no longer needed
             if (!tagsToDelete.isEmpty())
@@ -1086,39 +1121,43 @@ public class GroupNormalizer
                     testOutput(String.format("     + Added %d tags to image %d", tagsToAdd.size(), memberImageId));
                   }
               }
-            if (tagsModified )
-              { ArrayList<Integer> memberImageIds = new ArrayList<>();
-                memberImageIds.add(memberImageId);
-                forceSync(memberImageIds);
-              }
-            connection.commit();
-            currentTags = getImageTags(memberImageId);
+//            if (tagsModified )
+//              { ArrayList<Integer> memberImageIds = new ArrayList<>();
+//                memberImageIds.add(memberImageId);
+//                forceSync(memberImageIds);
+//              }
+            if (!transactionAlreadyRunning)
+              connection.commit();
+            //currentTags = getImageTags(memberImageId);
             //testOutput(String.format("       after replace, found %d tags for image %d: %s",currentTags.size(),memberImageId,currentTags));
             if (!tagsModified)
               { testOutput(String.format("     = Tags for image %d are already correct. No changes needed.", memberImageId));
               }
             else
-              { tagsDeleted     += tagsToDelete.size();
-                tagsAdded       += tagsToAdd.size();
-                imagesReTagged  += 1;
+              { tagsDeletedCount    += tagsToDelete.size();
+                tagsAddedCount      += tagsToAdd.size();
+                imagesReTaggedCount += 1;
               }
             testOutput(String.format("       after  replace, image %d of group %d has %d tags: %s",
                                      memberImageId,groupId,currentTags.size(),currentTags));
           }
         catch (SQLException e)
-          { connection.rollback();
+          { if (!transactionAlreadyRunning)
+              connection.rollback();
             output("SqlException during tag replacement: " + e.getMessage());
             throw e;
           }
         finally
-          { connection.setAutoCommit(true);
+          { connection.setAutoCommit(previousAutoCommit);
           }
+        return tagsModified;
         }
 
     /** This method makes digikam think the specified images need to be synchronized
      * with the file system.  It does so by setting the image's modification date in Images table into the future (1. yr).
      * Conseqently, next time digikam starts, it will see that the image date in the DB is "more recent"
      * than the image date in the file system, and it will flag this image for synchronization.
+     * <p></p><i><b>Atomic.</b></i>
      * @param imageIds List of imageId whose Images rows modification date will be pushed into future.
      * @throws SQLException if update fails.
      */
@@ -1132,6 +1171,7 @@ public class GroupNormalizer
     /**
      * Given a list of imageId's, updates modification date of each row whose imageId is in the list
      * and sets status = 1, meaning the record has been modified.
+     * The operation wraps its work in a new transaction if a transaction is not already running.
      *
      * @param imageIds         List of ids for Images rows whose modificationDate is to be set.
      * @param modificationDate The new modification date.
@@ -1152,6 +1192,7 @@ public class GroupNormalizer
         String query = "UPDATE Images SET modificationDate = ?, status = ? , uniqueHash = NULL WHERE id = ?";
 
         boolean previousAutoCommit = connection.getAutoCommit();
+        boolean transactionAlreadyRunning = !previousAutoCommit;
         try (PreparedStatement pstmt = connection.prepareStatement(query))
           { if (previousAutoCommit)
               { connection.setAutoCommit(false);
@@ -1166,13 +1207,13 @@ public class GroupNormalizer
 
             pstmt.executeBatch();
 
-            if (previousAutoCommit)
+            if (!transactionAlreadyRunning)
               { connection.commit();
               }
 
             output("Successfully updated " + imageIds.size() + " image modification dates.");
           } catch (SQLException e)
-          { if (previousAutoCommit)
+          { if (!transactionAlreadyRunning)
               { connection.rollback();
               }
             output("Database error during forceSync: " + e.getMessage());
@@ -1273,6 +1314,14 @@ public class GroupNormalizer
         return replacedRatingCount;
       }
 
+    /**
+     * Replaces the rating of all images in the group with the specified rating.
+     *  The operation wraps its work in a new transaction if a transaction is not already running.
+     * @param ratingsBuckets
+     * @param newRating
+     * @return
+     * @throws SQLException
+     */
     protected int replaceImageRating(Map<Integer, ArrayList<Integer>> ratingsBuckets,
                                       int newRating)
                                       throws SQLException
@@ -1281,6 +1330,8 @@ public class GroupNormalizer
         int replacedRatingCount = 0;
         ArrayList<Integer> modifiedImageIds = new ArrayList<>();
         String insertQuery  = "UPDATE ImageInformation SET rating = ? WHERE imageid = ?";
+        boolean previousAutoCommit = connection.getAutoCommit();
+        boolean transactionAlreadyRunning = !previousAutoCommit;
         try
           { connection.setAutoCommit(false);// -- BEGIN TRANSACTION --
             try (PreparedStatement pstmt = connection.prepareStatement(insertQuery))
@@ -1297,15 +1348,17 @@ public class GroupNormalizer
                    modifiedImageIds.addAll(ratingsBuckets.get(rating));
                   }
                 pstmt.executeBatch();
-                forceSync(modifiedImageIds);
-                connection.commit();// -- COMMIT TRANSACTION --
+                forceSync(modifiedImageIds);//joins this txn
+                if (!transactionAlreadyRunning)
+                  connection.commit();// -- COMMIT TRANSACTION --
               }
             catch (SQLException e)
-              { connection.rollback(); // -- ROLLBACK TRANSACTION --
+              { if (!transactionAlreadyRunning)
+                  connection.rollback(); // -- ROLLBACK TRANSACTION --
                 throw e;
               }
             finally
-              { connection.setAutoCommit(true);
+              { connection.setAutoCommit(previousAutoCommit);
               }
           }
           catch (SQLException e)
@@ -1316,6 +1369,16 @@ public class GroupNormalizer
         //                     replacedRatingCount,replacedImageCount));
         return replacedImageCount;
       }
+    /**
+     * Returns a "histogram" of imageId's by rating.
+     * Operati0n is read-only w.r.t DB and does not wrap work in txn.
+     *
+     * @param leader
+     * @param group
+     * @param ratingsBuckets
+     * @return
+     * @throws SQLException
+     */
     private int getImageIdsByRating(int leader,
                                      List<Integer> group,
                                      Map<Integer, ArrayList<Integer>> ratingsBuckets)
@@ -1433,5 +1496,46 @@ public class GroupNormalizer
     public static String conditionPath(String path, String escape)
       { return path.replaceAll("_","|_");
       }
+
+    /**
+     * This is a template for "quasi-nested" transactions.
+     * If there is no transaction currently running, method will wrap its work in a
+     * transaction.  If there is a transaction running, commit() and rollback() are suppressed so
+     * that this method does not inadvertently terminate the "parent" transaction.  The effect is to
+     * piggy-back work performed here into the "parent" transaction.
+     * In either case, the autoCommit state is restored to its original value
+     * before the method returns.
+     *
+     * @throws SQLException
+     */
+    public void sqlTemplateMethod() throws SQLException
+      { //Capture the TXN state and determine if we are already in a transaction
+        boolean previousAutoCommit        = connection.getAutoCommit();
+        boolean transactionAlreadyRunning = !previousAutoCommit;
+        connection.setAutoCommit(false);//set autoCommit to false start txn and make all
+                                        // operations atomic
+        try
+          {
+            // --- DATABASE WORK HERE ---
+            // (PreparedStatement, executeUpdate, etc.)
+
+            //ONLY commit if we are the one who started this transaction
+            if (!transactionAlreadyRunning)
+              { connection.commit();
+              }
+          }
+        catch (SQLException e)
+          { // ONLY roll back if we are the one who started this transaction
+            if (!transactionAlreadyRunning)
+              { connection.rollback();
+              }
+            throw e; // Rethrow so the caller knows it failed
+          }
+        finally
+          { // 5. Restore the connection to its original state
+            connection.setAutoCommit(previousAutoCommit);
+          }
+    }
+
 
   }
