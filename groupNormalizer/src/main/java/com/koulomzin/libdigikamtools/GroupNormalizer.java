@@ -78,12 +78,19 @@ import static com.koulomzin.libdigikamtools.RangeInt.DEFAULT_SIZE_RANGE;
  * The parameters which control GroupNormalizer's behavior are passed in by an instance of {@link ParsedArguments}.
  * This instance can be created by a command line parser like {@link RecursiveParser}, or by
  * any other means.
- *
- * IMPORTANT NOTE: GroupNormalizer changes ONLY database entries.  It DOES NOT change anything
+ *<p>
+ * <b><em>IMPORTANT NOTE:</em></b> GroupNormalizer changes ONLY database entries.  It DOES NOT change anything
  * in the file system.  It is your responsibility to make Digikam write the changed attributes
- * out to the image sidecars (or the image files).  Select all the modified images.  Then, in the main menu, select
- * <em>Items</em> >  <em>write metadata to file</em>.  This can also be done under <em>album</em> .
- *
+ * out to the image sidecars (or the image files).  There are a couple of ways to do this:
+ * <ul>
+ *   <li>Select all the modified images.  Then, in the main menu, select
+ * <code>Items</code> >  <code>write metadata to file</code>.  This can also be done under <code>album</code> .</li>
+ * <li>As a convenience, GroupNormalizer assigns a top level tag called <code>SyncRequired</code> to each image whose
+ * tags or ratings have been modified.   You can use this tag to select the images whose metadata must be
+ * synchronized, and proceed as above.  A slightly quicker approach is to simply delete this tag
+ * with the tags manager.  That will trigger the removal of the tag from all affected images, which
+ * will in turn trigger a synchronization.</li>
+ *</ul>
  *
  */
 public class GroupNormalizer
@@ -119,7 +126,7 @@ public class GroupNormalizer
               }
 
             RecursiveParser.ActionClause actionClause = parsedArgs.getActionClause();
-            if (actionClause == null  || !actionClause.anActionIsDefined())
+            if (actionClause == null  || actionClause.noActionIsDefined())
               { output("Warning: no actions specified.");
                 return;
               }
@@ -656,7 +663,8 @@ public class GroupNormalizer
      * This is done by deleting all existing relations for the old group leader
      * and creating new relations pointing to the new leader.
      * The operation wraps its work in a new transaction if a transaction is not already running.
-     * 
+     * Leadership changes do not affect either the image file or their related xmp files, so
+     * synchronization with the file system is not necessary.
      * @param group    The map entry representing the group; contains a list of member imageId's.
      * @param newLeader    The imageId of the new leader.
      * @return A new Map.Entry representing the updated group.
@@ -693,7 +701,7 @@ public class GroupNormalizer
                   }
                 pstmt.executeBatch();
               }
-            forceSync(groupMembers);//joins this txn
+            //forceSync(groupMembers);//joins this txn
 
             // -- COMMIT TRANSACTION --
             if (!transactionWasAlreadyRunning)
@@ -1256,6 +1264,7 @@ public class GroupNormalizer
           { int leader = groupEntry.getKey();
             replacedRatingCount += unifyGroupRatings(leader, groupEntry.getValue(), keyword);
           }
+        System.out.println(String.format("Replaced ratings of %d images.",replacedRatingCount));
         return replacedRatingCount;
       }
 

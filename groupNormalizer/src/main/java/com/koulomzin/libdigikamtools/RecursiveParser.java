@@ -8,8 +8,6 @@
 package com.koulomzin.libdigikamtools;
 
 import java.io.PrintStream;
-import java.text.BreakIterator;
-import java.util.Locale;
 
 /**
  Parser for GroupNormalizer.
@@ -138,68 +136,79 @@ public class RecursiveParser
     private static final String help =
     """
     GroupNormalizer is a class for normalizing digikam image groups in digikam4.db.
-    
-    Digkam groups are sets of closely related images (e.g. raw, tiff, jpg) grouped together 
-    as a single item for the purpose of tagging, rating, etc. The leader of a group is the 
-    representative image which is shown by digikam when the rest of the group's members are 
-    "hidden". Usually, these appear with "window dressing" around the thumbnail. While the group 
-    is hidden in this manner, any ratings or tags applied to the leader are propagated to all the 
-    members. However, it is possible to change the ratings or tags individually, leading to 
-    inconsistencies within the group. This leads to confusion and unexpected behaviors in 
-    filtering and searches. Additionally, Digikam does not always allow the user to determine 
-    which image (e.g. jpg vs tiff vs. raw) is to be the leader when a group is formed. Depending on 
+  
+    Digkam groups are sets of closely related images (e.g. raw, tiff, jpg) grouped together
+    as a single item for the purpose of tagging, rating, etc. The leader of a group is the
+    representative image which is shown by digikam when the rest of the group's members are
+    "hidden". Usually, these appear with "window dressing" around the thumbnail. While the group
+    is hidden in this manner, any ratings or tags applied to the leader are propagated to all the
+    members. However, it is possible to change the ratings or tags individually, leading to
+    inconsistencies within the group. This leads to confusion and unexpected behaviors in
+    filtering and searches. Additionally, Digikam does not always allow the user to determine
+    which image (e.g. jpg vs tiff vs. raw) is to be the leader when a group is formed. Depending on
     use cases, this can be an inconvenience.
-    
-    GroupNormalizer can change the leadership of groups and/or make the ratings and tags of all 
-    group members be the same. 
-    It can:
+
+    GroupNormalizer can change the leadership of groups and/or make the ratings and tags of all
+    group members be the same.
+    It can
       modify which member of an image group is the group leader
-          The new leader can be choses by its extension. A precedence is defined by a list of 
-          extensions provided on the command line, and the member with the highest precedence 
+        - The new leader can be choses by its extension. A precedence is defined by a list of
+          extensions provided on the command line, and the member with the highest precedence
           extension is made leader.
-          The new leader can be chosen by its size relative to other members of the group, i.e. 
+        - The new leader can be chosen by its size relative to other members of the group, i.e.
           if it is the smallest or the largest member of the group.
-          The new leader can be chosen by its age relative to other members of the group, i.e. 
+        - The new leader can be chosen by its age relative to other members of the group, i.e.
           if it is the oldest or newest member of the group.
       Make tags of all image within the group be the same
-          The tags of all members can be made to be the same as the leader's tags.
-          The tags of all members can be made to be the union of all the group's tags.
-          The tags of all members can be made to be the intersection of all the group's tags
+        - The tags of all members can be made to be the same as the leader's tags.
+        - The tags of all members can be made to be the union of all the group's tags.
+        - The tags of all members can be made to be the intersection of all the group's tags
       Made ratings of all images within the group be the same:
-          The ratings of all members can be set to be the same as the leader's rating
-          The ratings of all members can be set to the lowest rating found in the group.
-          The ratings of all members can be set to the highest rating found in the group
-    
+        - The ratings of all members can be set to be the same as the leader's rating
+        - The ratings of all members can be set to the lowest rating found in the group.
+        - The ratings of all members can be set to the highest rating found in the group
+
     The scope of these actions can be limited in several ways:
-      Processed groups can be limited to those falling within a range of group sizes.
-      Processing can be limited to only those groups which fall within a specified album or 
-      its subalbums.
-    
+      - Processed groups can be limited to those falling within a range of group sizes.
+      - Processing can be limited to only those groups which fall within a specified album or
+        its subalbums.
+
+    IMPORTANT NOTE: GroupNormalizer changes ONLY database entries.  It DOES NOT change anything
+      in the file system.  It is your responsibility to make Digikam write the changed attributes
+      out to the image sidecars (or the image files).  There are a couple of ways to do this:
+       - Select all the modified images.  Then, in the main menu, select
+         'Items'>'write metadata to file'.  This can also be done under 'album'.
+       - As a convenience, GroupNormalizer assigns a top level tag called "SyncRequired" to each
+         image whose tags or ratings have been modified.   You can use this tag to select the
+         images whose metadata must be synchronized, and proceed as above.  A slightly quicker
+         approach is to simply delete this tag with the tags manager.  That will trigger the
+         removal of the tag from all affected images, which will in turn trigger a synchronization.
+
     The general form for invoking GroupNormalizer is as follows:
       java -jar {pathToJarFile}libDigikamTools.jar {arguments}
-    
-    Some sample command line taken from junit tests are shown below:                                
-     java -jar groupNormalizer.jar c:/digikam4.db select size min=3 max=7                            
-     java -jar groupNormalizer.jar c:/digikam4.db select size min=10                                 
-     java -jar groupNormalizer.jar c:/digikam4.db select album "/2006_09_06 - Test"                  
-     java -jar groupNormalizer.jar c:/digikam4.db select album "/2006_09_06 - Test"  size max=2      
+
+    Some sample command line taken from junit tests are shown below:
+     java -jar groupNormalizer.jar c:/digikam4.db select size min=3 max=7
+     java -jar groupNormalizer.jar c:/digikam4.db select size min=10
+     java -jar groupNormalizer.jar c:/digikam4.db select album "/2006_09_06 - Test"
+     java -jar groupNormalizer.jar c:/digikam4.db select album "/2006_09_06 - Test"  size max=2
      java -jar groupNormalizer.jar c:/digikam4.db select album "/2006_09_06 - Test/" size min=1 max=2
-     java -jar groupNormalizer.jar c:/digikam4.db tag union                                          
-     java -jar groupNormalizer.jar c:/digikam4.db List                                               
-     java -jar groupNormalizer.jar c:/digikam4.db select album "/2025/2025_08_26/" tag intersection  
-     java -jar groupNormalizer.jar c:/digikam4.db select album "/just2" leader size=smallest         
-     java -jar groupNormalizer.jar c:/digikam4.db select album "/just2" leader age=newest            
-     java -jar groupNormalizer.jar c:/digikam4.db select album "/just2" leader age=oldest            
-     java -jar groupNormalizer.jar c:/digikam4.db select album "/just2" leader size=largest          
-     java -jar groupNormalizer.jar c:/digikam4.db select album "/just2" leader "extension=.jpg,.cr2" 
-     java -jar groupNormalizer.jar c:/digikam4.db select album "/2006_09_06 - Test"/ rating leader   
-     java -jar groupNormalizer.jar c:/digikam4.db select album "/2006_09_06 - Test"/ rating lowest   
-     java -jar groupNormalizer.jar c:/digikam4.db select size min=1 max=2 album "/2006_09_06 - Test/" 
-    
-    
-     More formally, RecursiveParserrecognizes command line argumentd formatted according to 
+     java -jar groupNormalizer.jar c:/digikam4.db tag union
+     java -jar groupNormalizer.jar c:/digikam4.db List
+     java -jar groupNormalizer.jar c:/digikam4.db select album "/2025/2025_08_26/" tag intersection
+     java -jar groupNormalizer.jar c:/digikam4.db select album "/just2" leader size=smallest
+     java -jar groupNormalizer.jar c:/digikam4.db select album "/just2" leader age=newest
+     java -jar groupNormalizer.jar c:/digikam4.db select album "/just2" leader age=oldest
+     java -jar groupNormalizer.jar c:/digikam4.db select album "/just2" leader size=largest
+     java -jar groupNormalizer.jar c:/digikam4.db select album "/just2" leader "extension=.jpg,.cr2"
+     java -jar groupNormalizer.jar c:/digikam4.db select album "/2006_09_06 - Test"/ rating leader
+     java -jar groupNormalizer.jar c:/digikam4.db select album "/2006_09_06 - Test"/ rating lowest
+     java -jar groupNormalizer.jar c:/digikam4.db select size min=1 max=2 album "/2006_09_06 - Test/"
+
+
+     More formally, RecursiveParserrecognizes command line argumentd formatted according to
      the following BNF:
-    
+
      commandLine   ::= pathText sp select sp selectClauses sp actionClauses
      selectClauses ::= sizeClause
                             | albumClause
@@ -238,7 +247,7 @@ public class RecursiveParser
      quotedText    ::= "[^"]*" | '[^']*'
      sp            ::= \\s+
      spaceFreeText ::= \\S+
-    
+
     Note that ALL bold items are non-terminals, while italic items are keywords or terminal symbols. Text/character patterns are defined as in perl reg-ex .
   """;
 
@@ -260,7 +269,7 @@ public class RecursiveParser
         private LabelsUnifiedByClause   labelsUnifiedByClause = null;
         private ListClause             listClause            = null;
         private CountClause             countClause           = null;
-        private OptionsClause           optionsClause         = null;
+//        final private OptionsClause           optionsClause         = null;
 
         public LeaderSelectedByClause getLeaderSelectedClause()
           { return leaderSelectedClause;
@@ -303,19 +312,19 @@ public class RecursiveParser
                                          argll.getFirst()));
                     break;
                   }
-                if (!anActionIsDefined())
+                if (noActionIsDefined())
                   { output("WARNING: No Action Clause has been recognized:" + argll.toString());
                     break;
                   }
               }
           }
-        public boolean anActionIsDefined()
-          { return    leaderSelectedClause != null
-                      || tagsUnifiedByClause != null
-                      || ratingsUnifiedByClause != null
-                      || labelsUnifiedByClause != null
-                      || listClause != null
-                      || countClause != null;
+        public boolean noActionIsDefined()
+          { return leaderSelectedClause == null
+                   && tagsUnifiedByClause == null
+                   && ratingsUnifiedByClause == null
+                   && labelsUnifiedByClause == null
+                   && listClause == null
+                   && countClause == null;
           }
 
         public String toString()
@@ -328,11 +337,12 @@ public class RecursiveParser
                                +"]]";}
       }
     class OptionsClause
-      { private final Keyword[] keywords= {Keyword.MARK_MODIFIED};
-        private final boolean markModified;
+      {
         public OptionsClause()
-          { argll.require(keywords[0]).consume();
-            markModified = true;
+          {
+            Keyword[] keywords = {Keyword.MARK_MODIFIED};
+            argll.require(keywords[0]).consume();
+            boolean markModified = true;
           }
         public String toString() {return "mark modified";}
       }
@@ -576,14 +586,14 @@ public class RecursiveParser
           { return keyword.text +"="+unifiedBy.text; }
       }
 
-    public class SelectGroupsClause
+    protected class SelectGroupsClause
       { final Keyword keyword = Keyword.SELECT;
         private SizeClause  sizeClause = null;
-        public SizeClause getSizeClause()
+        protected SizeClause getSizeClause()
           {
             return sizeClause;
           }
-        public AlbumClause getAlbumClause()
+        protected AlbumClause getAlbumClause()
 
           {
             return albumClause;
@@ -611,9 +621,9 @@ public class RecursiveParser
           }
       }
 
-    class AlbumClause
-      { private  String  path = "";
-        private  Keyword keyword = Keyword.GROUP_SELECTOR_BY_ALBUM;
+    protected class AlbumClause
+      { private       String  path;
+        private final Keyword keyword = Keyword.GROUP_SELECTOR_BY_ALBUM;
         public String getPath() { return path;}
         public Keyword getKeyword() { return keyword;}
         AlbumClause()
@@ -630,10 +640,13 @@ public class RecursiveParser
         public String toString()
           { return keyword.text +": ["+path+"] ";}
       }
-    class SizeClause
+
+
+    protected class SizeClause
       { int min = 0;
         int max = Integer.MAX_VALUE;
-        RangeInt range = new RangeInt(min,max);
+        RangeInt range;
+
         /** Expects 'size' to be first in argll. can be followed by min=nnn or max=nnn in any order.
          *
          */
@@ -664,17 +677,7 @@ public class RecursiveParser
         public String toString() {return String.format("%s: [min=%d,max=%d]",
                                                        keyword.text, min, max);}
       }
-    /**
-     * Helper method to check if the code is being run by a JUnit test.
-     *
-     * @return true if running under JUnit, false otherwise.
-     */
 
-
-   public void main(String[] args)
-      { ParsedArguments cmd = new ParsedArguments(this, args);
-        CONSOLE.println(cmd.toString());
-      }
 
 
 
