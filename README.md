@@ -36,6 +36,7 @@ After running the tool:
 1. Select all the modified images in Digikam.
 2. In the main menu, select **Items** > **Write metadata to file**.
 3. Alternatively, use **Album** > **Tools** > **Maintenance** > **Sync data**.
+4. As a convenience, GroupNormalizer assigns a top level tag called **SyncRequired** to each image whose tags or ratings have been modified. You can use this tag to select the images whose metadata must be synchronized, and proceed as above. A slightly quicker approach is to simply delete this tag with the tags manager. That will trigger the removal of the tag from all affected images, which will in turn trigger a synchronization.
 
 ## Usage
 
