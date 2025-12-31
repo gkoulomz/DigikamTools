@@ -1,0 +1,3 @@
+[submodule "duplicateNameFinder"]
+	path = duplicateNameFinder
+	url = https://github.com/gkoulomz/duplicateNameFinder.git

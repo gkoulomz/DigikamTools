@@ -1,4 +1,4 @@
-name: Build and Package JARs
+name: Build and Package GroupNormalizer
 
 on:
   push:
@@ -26,17 +26,11 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
-    - name: Build with Gradle
-      run: ./gradlew assemble
+    - name: Build GroupNormalizer
+      run: ./gradlew :groupNormalizer:assemble
 
     - name: Upload GroupNormalizer Jar
       uses: actions/upload-artifact@v4
       with:
         name: groupNormalizer-jar
         path: groupNormalizer/build/libs/groupNormalizer.jar
-
-    - name: Upload DuplicateNameFinder Jar
-      uses: actions/upload-artifact@v4
-      with:
-        name: duplicateNameFinder-jar
-        path: duplicateNameFinder/build/libs/duplicateNameFinder.jar

@@ -21,4 +21,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "digikamTools"
 include ':groupNormalizer'
-include ':duplicateNameFinder'
+
+// Only include duplicateNameFinder if the directory exists locally
+if (new File(rootDir, 'duplicateNameFinder').exists()) {
+    include ':duplicateNameFinder'
+}
