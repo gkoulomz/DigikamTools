@@ -101,7 +101,7 @@ public class GroupNormalizer
     private  int tagsAddedCount   = 0;
     private  int tagsDeletedCount    = 0;
     private  int imagesReTaggedCount = 0;
-    private  int groupsModifiedCount = 0;
+//    private  int groupsModifiedCount = 0;
 
     /**
      * A simple data class to hold essential image information.
@@ -130,9 +130,7 @@ public class GroupNormalizer
               { output("Warning: no actions specified.");
                 return;
               }
-//            if (actionClause.getListClause() != null)
-//              { normalizer.listGroups(selectedGroups);
-//              }
+
 
             if( actionClause.getLeaderSelectedClause()!=null)
               { modifiedCount += normalizer.replaceLeaderOfAllGroups(selectedGroups, parsedArgs);
@@ -295,11 +293,6 @@ public class GroupNormalizer
        Map<Integer, List<Integer>> getSelectGroups(ParsedArguments parsedArgs) throws SQLException
       { //Note: the approach here is a  bit brute force, getting all the groups, then winnowing them down.
         //It is probably possible to do at least some of this in the query.
-        //RecursiveParser.SelectClause selectClause = parsedArgs.parsedArgs.getSelectClause();
-        //RecursiveParser.SizeClause   sizeClause   = selectClause.getSizeClause();
-
-        //RangeInt sizeRange = new RangeInt(sizeClause.min,sizeClause.max);
-        //GroupSelector groupSelector = new GroupSelector(sizeRange,subAlbum);
 
         Map<Integer, List<Integer>> groups    = getAllGroups();
         String                      album     = parsedArgs.getAlbum();
@@ -564,6 +557,7 @@ public class GroupNormalizer
                         if (info.size > largestSize)
                           { largestSize = info.size;
                             newLeader = imageId;
+                            newLeaderName = info.name;
                           }
                       }
                   }
@@ -637,26 +631,6 @@ public class GroupNormalizer
       //todo: abandon idea of rotation, since db will not honor any
       // order I try to impose.  However, a SWAP for groups fo 2 would be well
       // defined.
-    /**
-     * Determines the new group leader by rotating the current leader.
-     * Corresponds to specification criterion 'd'.
-     *
-     * @param oldLeader The ID of the current leader.
-     * @param group     A sorted list of image IDs in the group.
-     * @return The ID of the new leader.
-     */
-//    @SuppressWarnings ("unused")
-//    protected int getNewLeaderByRotation(int oldLeader, List<Integer> group)
-//      {
-//        if (group.size() <= 1)
-//          {
-//            return oldLeader;
-//          }
-//        Collections.sort(group);
-//        int leaderIndex    = group.indexOf(oldLeader);
-//        int newLeaderIndex = (leaderIndex + 1) % group.size();
-//        return group.get(newLeaderIndex);
-//      }
 
     /**
      * Updates the database to set a new leader for a group.
@@ -891,7 +865,7 @@ public class GroupNormalizer
     protected  void listGroups(Map<Integer, List<Integer>> groups) throws SQLException
       { int memberCount = 0;
         int tagCount = 0;
-        int groupCount = groups.entrySet().size();
+        int groupCount = groups.size();
         for (Map.Entry<Integer, List<Integer>> group : groups.entrySet())
         { int leader = group.getKey();
           output(String.format(      "Leader: [%d] %s",leader,getImagePath(leader)));
@@ -918,12 +892,7 @@ public class GroupNormalizer
           }
         return tagSet.size();
       }
-    protected  void unifyLabels(Map<Integer, List<Integer>> groups,
-                                   ParsedArguments parsedArgs)
-      {
 
-
-      }
     protected void unifyTags(Map<Integer, List<Integer>> groups,
                              ParsedArguments parsedArgs)
       {
@@ -992,6 +961,7 @@ public class GroupNormalizer
      * @return The ID of the tag.
      * @throws SQLException If a database error occurs.
      */
+    @SuppressWarnings ("UnusedReturnValue")
     protected int createAndAssociateTag(String tagName, List<Integer> imageIds) throws SQLException
       { if (imageIds == null || imageIds.isEmpty())
         { return -1; }
@@ -1028,9 +998,9 @@ public class GroupNormalizer
     /**
      * Assures that a tag with name tagName and parentId = 0 exists; if not creates one.
      * Assumes it is inside a transaction
-     * @param tagName
+     * @param tagName Name of tag to find/create
      * @return the id of the tag with this name.
-     * @throws SQLException
+     * @throws SQLException unhappy DB
      */
     private int assureTopLevelTagExists(String tagName) throws SQLException
       {//fixme: turn this into a quasi-transaction.
@@ -1129,15 +1099,15 @@ public class GroupNormalizer
                     testOutput(String.format("     + Added %d tags to image %d", tagsToAdd.size(), memberImageId));
                   }
               }
-//            if (tagsModified )
-//              { ArrayList<Integer> memberImageIds = new ArrayList<>();
-//                memberImageIds.add(memberImageId);
-//                forceSync(memberImageIds);
-//              }
+/*
+            if (tagsModified )
+              { ArrayList<Integer> memberImageIds = new ArrayList<>();
+                memberImageIds.add(memberImageId);
+                forceSync(memberImageIds);
+              }
+*/
             if (!transactionAlreadyRunning)
               connection.commit();
-            //currentTags = getImageTags(memberImageId);
-            //testOutput(String.format("       after replace, found %d tags for image %d: %s",currentTags.size(),memberImageId,currentTags));
             if (!tagsModified)
               { testOutput(String.format("     = Tags for image %d are already correct. No changes needed.", memberImageId));
               }
@@ -1173,8 +1143,6 @@ public class GroupNormalizer
                               throws SQLException
         { createAndAssociateTag("SyncRequired", imageIds);
 
-          //Date syncDate = addToDate(new Date(),  Duration.ofDays(365));
-          //setImageTimeStamp(imageIds, syncDate, 1);
         }
     /**
      * Given a list of imageId's, updates modification date of each row whose imageId is in the list
@@ -1264,7 +1232,7 @@ public class GroupNormalizer
           { int leader = groupEntry.getKey();
             replacedRatingCount += unifyGroupRatings(leader, groupEntry.getValue(), keyword);
           }
-        System.out.println(String.format("Replaced ratings of %d images.",replacedRatingCount));
+        System.out.printf("Replaced ratings of %d images.%n", replacedRatingCount);
         return replacedRatingCount;
       }
 
@@ -1273,6 +1241,7 @@ public class GroupNormalizer
                                     Keyword keyword)
                                   throws SQLException
       { Map<Integer, ArrayList<Integer>> ratingsBuckets = new HashMap<>();
+                                        // a map: rating -> { list of image id's having that rating}
         int leaderRating   = getImageIdsByRating(leader, group, ratingsBuckets);//populates buckets, identifies leader
         // find highes & lowest ratings
         int highestRating = Integer.MIN_VALUE;
@@ -1284,7 +1253,7 @@ public class GroupNormalizer
               }
           }
 
-        int chosenRating = Integer.MIN_VALUE;
+        int chosenRating;
         //remove imageId's that do not have to be changed from buckets.
         //will update the rest.
         switch (keyword)
@@ -1326,10 +1295,10 @@ public class GroupNormalizer
     /**
      * Replaces the rating of all images in the group with the specified rating.
      *  The operation wraps its work in a new transaction if a transaction is not already running.
-     * @param ratingsBuckets
-     * @param newRating
-     * @return
-     * @throws SQLException
+     * @param ratingsBuckets A map: rating -> {list of images with that rating}
+     * @param newRating The new rating for all images
+     * @return Number of image ratings changed.
+     * @throws SQLException Unappy DB
      */
     protected int replaceImageRating(Map<Integer, ArrayList<Integer>> ratingsBuckets,
                                       int newRating)
@@ -1374,19 +1343,17 @@ public class GroupNormalizer
             { output("SqlException: " + e.getMessage());
               throw e;
             }
-        //output(String.format("replaced %d ratings in %d images",
-        //                     replacedRatingCount,replacedImageCount));
         return replacedImageCount;
       }
     /**
-     * Returns a "histogram" of imageId's by rating.
+     * Returns a "histogram" of imageId's by rating: map: rating -> { list of images w. that rating }
      * Operati0n is read-only w.r.t DB and does not wrap work in txn.
      *
-     * @param leader
-     * @param group
-     * @param ratingsBuckets
-     * @return
-     * @throws SQLException
+     * @param leader leader of the group to inspect
+     * @param group Members of the group to inspect
+     * @param ratingsBuckets Map to populate
+     * @return leader's rating
+     * @throws SQLException unhappy db
      */
     private int getImageIdsByRating(int leader,
                                      List<Integer> group,
@@ -1420,9 +1387,15 @@ public class GroupNormalizer
           }
         return leaderRating;
       }
+
     /**
-                                                    * Computes the unified tags for a  group.
-                                                   */
+     *  Computes the unified tags for a  group.
+     * @param leader Leader imageId identifying the group
+     * @param group List of imageIds for group members (includes leader)
+     * @param parsedArgs Arguments specifying how to unify the tags
+     * @return The set of resulting unified tags .
+     * @throws SQLException unhappy db
+     */
     protected  TagSet computeUnifiedTagsForGoupList(int leader,
                                                     List<Integer> group, //list of members in group
                                                     ParsedArguments parsedArgs)
@@ -1477,22 +1450,25 @@ public class GroupNormalizer
 
     /**
      * Entry point for processing from a command line.
+     * Uses RecursiveParser to decode command line and pass requested operations into
+     * GroupNormalizer.
      *
-     * @param args
+     * @param args See the allowed argument syntax in "Usage" or doc header.
      *
      *
      */
 
     public static void main(String[] args)
       { if (isJUnitTest())
-        testOutput("Running in JUnit test mode");
+          testOutput("Running in JUnit test mode");
         if (args.length < 2)
-          { output("Usage: java -jar GroupNormalizer.jar <db_path> {select <selectors>...}{<action> [qualifiers...]}");
+          { output("Usage: java -jar GroupNormalizer.jar <db_path> "
+                    +"{select <selectors>...}{<action> [qualifiers...]}");
             output(RecursiveParser.help());
             return;
           }
        output("args list: "+Arrays.toString(args));
-       ParsedArguments parsedArgs = null;
+       ParsedArguments parsedArgs;
        try {parsedArgs = (new RecursiveParser()).parse(args);}
        catch (IllegalArgumentException e)
           { System.err.println("Argument parsing error: " + e.getMessage());
@@ -1515,7 +1491,7 @@ public class GroupNormalizer
      * In either case, the autoCommit state is restored to its original value
      * before the method returns.
      *
-     * @throws SQLException
+     * @throws SQLException Unhappy db
      */
     public void sqlTemplateMethod() throws SQLException
       { //Capture the TXN state and determine if we are already in a transaction
@@ -1535,6 +1511,7 @@ public class GroupNormalizer
           }
         catch (SQLException e)
           { // ONLY roll back if we are the one who started this transaction
+            //noinspection ConstantValue
             if (!transactionAlreadyRunning)
               { connection.rollback();
               }

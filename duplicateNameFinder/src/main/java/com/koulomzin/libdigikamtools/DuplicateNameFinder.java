@@ -83,27 +83,34 @@ public class DuplicateNameFinder
     static Map<String, Set<String>> findDuplicates(Path rootPath) throws IOException
       { final Map<String, Set<String>> fileMap = new HashMap<>();
 
-        Files.walkFileTree(rootPath, new SimpleFileVisitor<Path>()
-          { @Override
+        Files.walkFileTree(rootPath, new SimpleFileVisitor<>()
+          {
+            @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs)
-              { if (dir.getFileName() != null && dir.getFileName().toString().startsWith("."))
-                  { return FileVisitResult.SKIP_SUBTREE;
+              {
+                if (dir.getFileName() != null && dir.getFileName().toString().startsWith("."))
+                  {
+                    return FileVisitResult.SKIP_SUBTREE;
                   }
                 return FileVisitResult.CONTINUE;
               }
 
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
-              { if (attrs.isRegularFile())
-                  { String fileName  = file.getFileName().toString().trim();
+              {
+                if (attrs.isRegularFile())
+                  {
+                    String fileName = file.getFileName().toString().trim();
                     if (fileName.startsWith("."))
-                      { return FileVisitResult.CONTINUE;
+                      {
+                        return FileVisitResult.CONTINUE;
                       }
                     //get file extension
                     String extension = fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
                     //continue if extension in skip list
                     if (skipExtensions.contains(extension))
-                      { return FileVisitResult.CONTINUE;
+                      {
+                        return FileVisitResult.CONTINUE;
                       }
                     String directory = file.getParent().toAbsolutePath().toString();
                     fileMap.computeIfAbsent(fileName, k->new HashSet<>()).add(directory);
@@ -114,7 +121,7 @@ public class DuplicateNameFinder
             @Override
             public FileVisitResult visitFileFailed(Path file, IOException exc)
               {
-                System.err.println("Failed to access file: " + file + " (" + exc.getMessage() + 
+                System.err.println("Failed to access file: " + file + " (" + exc.getMessage() +
                                    ")");
                 return FileVisitResult.CONTINUE;
               }
@@ -171,11 +178,11 @@ public class DuplicateNameFinder
         for (Map.Entry<Set<String>,Set<String>> entry : pathMap.entrySet())
           { //print each directory
             for (String dir : entry.getKey())
-              { System.out.println(String.format("%s", dir));
+              { System.out.printf("%s%n", dir);
               }
             //print filenames shared
             for (String fileName : entry.getValue())
-              { System.out.println(String.format("%20s", fileName));
+              { System.out.printf("%20s%n", fileName);
               }
           }
       }
@@ -191,12 +198,14 @@ public class DuplicateNameFinder
                 boolean firstTime = true;
                 for (String dir : entry.getValue())
                   { if (firstTime)
-                    System.out.println(String.format("%20s %s",
-                                                     entry.getKey() ,dir));
-                  else
-                    System.out.println(String.format("%20s %s",
-                                                     "",dir));
-                    firstTime = false;
+                      { System.out.printf("%20s %s%n",
+                                          entry.getKey(), dir);
+                      }
+                    else
+                      { System.out.printf("%20s %s%n",
+                                          "", dir);
+                      }
+                  firstTime = false;
                   }
               }
           }

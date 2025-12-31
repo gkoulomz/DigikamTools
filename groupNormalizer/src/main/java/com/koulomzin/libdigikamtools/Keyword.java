@@ -36,9 +36,6 @@ public enum Keyword
     TAGS_UNIFIED_BY_LEADER("leader","lead"),
     TAGS_UNIFIED_BY_UNION("union", "uni"),    /** A tag unification criterion indicating tags for group are union of all group member tags */
     WHERE("where","whe");
-    //    boolean matches(Keyword text)
-    //      { return matches(text.keywordText);
-    //      }
     boolean matches(String value)
       {
         if (value == null || value.isEmpty())

@@ -280,6 +280,7 @@ public class RecursiveParser
         public RatingsUnifiedByClause getRatingsUnifiedByClause()
           { return ratingsUnifiedByClause;
           }
+        @SuppressWarnings ("SameReturnValue")
         public LabelsUnifiedByClause getLabelsUnifiedByClause()
           { return null;
           }
@@ -561,25 +562,6 @@ public class RecursiveParser
           { this.keyword = keyword;
             argll.require(keyword).consume();
             unifiedBy = null;
-            //String arg = argll.require(1).getFirst();
-            //            if (arg.startsWith(Keyword.LEADER_RATING_UNIFIER.prefix))
-            //              unifiedBy = Keyword.LEADER_RATING_UNIFIER;
-            //            else
-            //            if (arg.startsWith(Keyword.INTERSECTION_RATING_UNIFIER.prefix))
-            //              unifiedBy = Keyword.INTERSECTION_RATING_UNIFIER;
-            //            else
-            //            if (arg.startsWith(Keyword.UNION_RATING_UNIFIER.prefix))
-            //              unifiedBy = Keyword.UNION_RATING_UNIFIER;
-            //
-            //            else
-            //              throw new IllegalArgumentException( arg + " is not one of "
-            //                                                  +Keyword.LEADER_RATING_UNIFIER.text
-            //                                                  +" or "+Keyword
-            //                                                  .INTERSECTION_RATING_UNIFIER.text
-            //                                                  +" or "+Keyword
-            //                                                  .UNION_RATING_UNIFIER.text
-            //                                                  +"\n"+argll);
-            //            argll.consume();
           }
 
         public String toString()
@@ -645,7 +627,7 @@ public class RecursiveParser
     protected class SizeClause
       { int min = 0;
         int max = Integer.MAX_VALUE;
-        RangeInt range;
+        final RangeInt range;
 
         /** Expects 'size' to be first in argll. can be followed by min=nnn or max=nnn in any order.
          *
@@ -684,10 +666,7 @@ public class RecursiveParser
 //////////////////////////////////////////////////////////////////////
 /// suport for testing
 ///
-//  private final       ByteArrayOutputStream outContent  = new ByteArrayOutputStream();
-//  private static final PrintStream           originalOut = System.out;
-//  private static final    PrintStream   originalErr = System.err;
-  protected static void output(String text)
+protected static void output(String text)
     { System.out.println(text);  //goes to Junit when under Junit, stdout otherwise.
       if (runningJunit)
         { CONSOLE.println(text); //Always goes to stdout

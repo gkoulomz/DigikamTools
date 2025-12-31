@@ -17,11 +17,11 @@ import java.util.Arrays;
  */
 public class ParsedArguments
   {
-    private       String[]                     args         = null;
-    private       RecursiveParser.SelectGroupsClause selectClause = null;
-    private       RecursiveParser.ActionClause actionClause = null;
+    private final String[]                            args;
+    private       RecursiveParser.SelectGroupsClause  selectClause = null;
+    private final RecursiveParser.ActionClause        actionClause;
 
-    private String dbPath = null;
+    private final String                              dbPath;
 
     ParsedArguments(RecursiveParser recursiveParser, String[] args)
       {
@@ -38,8 +38,8 @@ public class ParsedArguments
 
     // the rest are basically convenience methods to extract info from the
     // abstract tree contained in ParsedArguments
-    public RecursiveParser.SelectGroupsClause getSelectClause() {return selectClause;}
-    public RecursiveParser.ActionClause getActionClause() {return actionClause;}
+     RecursiveParser.SelectGroupsClause getSelectClause() {return selectClause;}
+     RecursiveParser.ActionClause getActionClause() {return actionClause;}
     String getDbPath() {return dbPath;}
 
     // some convenience methods:
@@ -74,6 +74,7 @@ public class ParsedArguments
               return leaderSelClause.getByExtClause().keyword;
             //todo: issue with the getByExtClause is that we still need to get the extension....
           }
+        //noinspection ConstantValue
         return keyword; //null
       }
 
@@ -107,6 +108,7 @@ public class ParsedArguments
             if (unifyClause.getUnifiedBy() != null)
               return unifyClause.getUnifiedBy();
           }
+        //noinspection ConstantValue
         return keyword; //null
       }
 
@@ -119,6 +121,7 @@ public class ParsedArguments
             if (unifyClause.getUnifiedBy() != null)
               return unifyClause.getUnifiedBy();
           }
+        //noinspection ConstantValue
         return keyword; //null
       }
     public String toString()
